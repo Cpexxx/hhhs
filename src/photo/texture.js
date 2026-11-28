@@ -75,7 +75,7 @@ function skinMask(seg, imgW, imgH) {
 
 // --- główne wypalanie ---
 // views: [{ img, cam, weight }], opcje: size (kafel), target: [r,g,b] liniowe (kolor bazowy skóry), keepHue 0..1
-export async function bakeTexture(model, views, { size = 1536, target = [0.6, 0.42, 0.33], keepHue = 0.35, delight = 0.85, onProgress } = {}) {
+export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, target = [0.6, 0.42, 0.33], keepHue = 0.35, delight = 0.85, onProgress } = {}) {
   const ict = model.ict, P = model.P, Nn = model.Nrm, rm = ict.rmap, uv = ict.uv, S = ict.parts.headNeck[1] + 1;
   // trójkąty skóry (render-wierzchołki) z grup M_Face i M_BackHead
   const skinTri = []; ict.groups.forEach(g => { if (g.mat === 'M_Face' || g.mat === 'M_BackHead') for (let k = g.start; k < g.start + g.count; k++) skinTri.push(ict.index[k]); });
@@ -91,6 +91,7 @@ export async function bakeTexture(model, views, { size = 1536, target = [0.6, 0.
     V.push({ ...vw, id, mask: skinMask(seg, id.W, id.H), zb: zbuffer(vw.cam, P, baseTri, 0.5) });
   }
   const TW = size * 2, TH = size, nV = V.length;
+  let yBrow = 0; for (let k = 17; k <= 26; k++) yBrow += P[3 * ict.lm68[k] + 1] / 10;
   let zEar = 0, ne = 0; for (let v = 0; v < S; v++) if (ict.isEar[v]) { zEar += P[3 * v + 2]; ne++; } zEar = zEar / Math.max(1, ne) + 2.0;
   const q = [0, 0, 0], pos = [0, 0, 0], cs = new Float32Array(nV * 3), ws = new Float32Array(nV);
   const fvd = V[0].cam.vd;
@@ -103,7 +104,9 @@ export async function bakeTexture(model, views, { size = 1536, target = [0.6, 0.
     const lid = l0 * lidMask[b0] + l1 * lidMask[b1] + l2 * lidMask[b2];
     const ear = ict.isEar[b0] + ict.isEar[b1] + ict.isEar[b2];
     const neck = Math.min(1, Math.max(0, (pos[1] + 11) / 3));
-    const area = ear ? 0 : lid * neck;
+    // czoło nad brwiami: na zdjęciach często zasłonięte cienkimi kosmykami, których segmentacja nie odróżnia od skóry (smugi)
+    const fore = Math.min(1, Math.max(0, (yBrow + foreCm - pos[1]) / 0.8));
+    const area = ear ? 0 : lid * neck * fore;
     ws.fill(0); if (area <= 0) return;
     const ff = Math.max(0, nx * fvd[0] + ny * fvd[1] + nz * fvd[2]);
     for (let vi = 0; vi < nV; vi++) {
