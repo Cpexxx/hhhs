@@ -108,6 +108,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 10 (2026-11-28): dopasowanie do zdjęć użytkownika (optymalizacja przód+profil), tekstura skóry ze zdjęć, objętość i dwa odcienie włosów, czesanie flow.
 - Runda 9 (2026-11-28): drugie zdjęcie (profil) w dopasowaniu; testy syntetyczne: profil poprawia nos/brodę, 3D ≈ neutralna.
 - Runda 8 (2026-11-28): dopasowanie ze zdjęcia (MediaPipe, kalibracja 468 punktów, kolor skóry), naprawa converge().
 - Runda 7 (2026-11-28): 29 fryzur z trendów 2025/26 (55 presetów razem), burst/drop/blurry fade, faux hawk, high-top.
