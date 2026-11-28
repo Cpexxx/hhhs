@@ -1,0 +1,215 @@
+// Interfejs w stylu ekranu tworzenia postaci: kategorie po lewej, suwaki po prawej, kamera do regionu.
+import { CATEGORIES } from '../head/controls.js';
+import { irisTexture } from '../render/eyes.js';
+
+const FOCUS = {
+  genetics: [[0, 1.5, 2], 98, 0.35, 0.08], skull: [[0, 2.5, 0], 95, 1.0, 0.22], forehead: [[0, 5.5, 8], 58, 0.45, 0.12],
+  eyes: [[1.2, 3.6, 9], 36, 0.3, 0.04], nose: [[0, 1.2, 11], 44, 0.8, 0.03], cheeks: [[0, 1, 7], 64, 0.5, 0.05],
+  maxilla: [[0, -0.5, 9], 60, 1.15, 0.02], mouth: [[0, -3.3, 10.5], 38, 0.35, 0.02], jaw: [[0, -4, 5], 86, 0.8, -0.04],
+  ears: [[6.5, 1.5, 0], 44, 1.55, 0.08], neck: [[0, -6, 2], 92, 0.9, 0.0], tissue: [[0, 0, 5], 74, 0.45, 0.04],
+  skin: [[0, 1.5, 2], 70, 0.4, 0.06], hair: [[0, 5, 0], 95, 0.7, 0.25], photo: [[0, 1.5, 2], 98, 0, 0.05],
+};
+
+const IRIS = {
+  'Ciemnobrązowe': [0.16, 0.09, 0.05], 'Brązowe': [0.32, 0.19, 0.1], 'Piwne': [0.42, 0.32, 0.14],
+  'Zielone': [0.25, 0.36, 0.2], 'Szaroniebieskie': [0.4, 0.48, 0.52], 'Niebieskie': [0.27, 0.42, 0.62], 'Szare': [0.45, 0.47, 0.48],
+};
+
+const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}${unit ? ' ' + unit : ''}`;
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+export class UI {
+  constructor({ root, model, rig, viewer, mats, measures, highlight }) {
+    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight });
+    this.state = { age: 25, iris: 'Brązowe', light: 'studio', sigma: 0.8 };
+    this.model.set('masc', 1);
+    this.undo = []; this.redo = [];
+    this.build();
+    // głowa w wolnym środku: przesunięcie o połowę różnicy szerokości paneli
+    viewer.setShift((340 + 16 - 172 - 16) / 2);
+    this.select('genetics');
+    this.pushUndo();
+  }
+
+  // ---------- stan ----------
+  snapshot() {
+    return JSON.stringify({ v: 1, ident: Array.from(this.model.ident, x => +x.toFixed(3)), values: Object.fromEntries(Object.entries(this.model.values).filter(([, x]) => x).map(([k, x]) => [k, +x.toFixed(2)])), ...this.state });
+  }
+  restore(json) {
+    const s = typeof json === 'string' ? JSON.parse(json) : json;
+    this.model.ident.fill(0); (s.ident || []).forEach((x, k) => { this.model.ident[k] = x; });
+    this.model.identDirty = true;
+    for (const k in this.model.values) this.model.values[k] = 0;
+    this.model.values.masc = 1; // domyślnie męska twarz (kod może to nadpisać)
+    Object.assign(this.model.values, s.values || {});
+    Object.assign(this.state, { age: s.age ?? 25, iris: s.iris || 'Brązowe', light: s.light || 'studio', sigma: s.sigma ?? 0.8 });
+    this.applyAge(); this.applyIris(); this.viewer.setLight(this.state.light);
+    this.model.dirty = true; this.refresh();
+  }
+  pushUndo() { const s = this.snapshot(); if (this.undo[this.undo.length - 1] !== s) { this.undo.push(s); this.redo.length = 0; if (this.undo.length > 200) this.undo.shift(); } }
+  doUndo() { if (this.undo.length < 2) return; this.redo.push(this.undo.pop()); this.restore(this.undo[this.undo.length - 1]); }
+  doRedo() { const s = this.redo.pop(); if (!s) return; this.undo.push(s); this.restore(s); }
+  code() { return 'HHHS1.' + btoa(unescape(encodeURIComponent(this.snapshot()))); }
+  fromCode(c) { const t = c.trim().replace(/^HHHS1\./, ''); this.restore(decodeURIComponent(escape(atob(t)))); this.pushUndo(); }
+
+  applyAge() {
+    const a = this.state.age, f = Math.max(0, (a - 25) / 55);
+    this.model.set('age_geo', Math.pow(f, 1.25) * (a > 25 ? 1 : 0));
+    if (a < 25) this.model.set('age_geo', 0);
+  }
+  applyIris() {
+    const m = this.mats.eye.iris; const old = m.map;
+    m.map = irisTexture({ base: IRIS[this.state.iris] || IRIS['Brązowe'] }); m.needsUpdate = true; old && old.dispose();
+  }
+
+  randomize(sigma = this.state.sigma) {
+    const g = () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+    for (let k = 0; k < this.model.ict.K; k++) this.model.ident[k] = k < 60 ? g() * sigma : 0;
+    this.model.identDirty = true;
+    for (const d of this.rig.defs) {
+      if (d.hidden || d.id === 'head_size' || d.id === 'masc') { continue; }
+      const span = (d.max - d.min) / 2;
+      this.model.values[d.id] = Math.random() < 0.45 ? +(g() * span * 0.18 * sigma).toFixed(2) : 0;
+      this.model.values[d.id] = Math.max(d.min, Math.min(d.max, this.model.values[d.id]));
+    }
+    this.model.dirty = true; this.refresh(); this.pushUndo();
+  }
+
+  // ---------- budowa ----------
+  build() {
+    const r = this.root; r.innerHTML = '';
+    const top = el('header', 'top');
+    top.innerHTML = `<div class="brand">HHHS<span>kreator głowy</span></div>`;
+    const tools = el('div', 'tools');
+    const btn = (label, fn, title = '') => { const b = el('button', 'tbtn', label); b.title = title; b.onclick = fn; tools.appendChild(b); return b; };
+    btn('↶', () => this.doUndo(), 'Cofnij (Ctrl+Z)'); btn('↷', () => this.doRedo(), 'Ponów (Ctrl+Y)');
+    btn('Losuj', () => this.randomize(), 'Losowa twarz z modelu ze skanów');
+    btn('Reset', () => { this.restore({ v: 1 }); this.pushUndo(); }, 'Twarz bazowa');
+    btn('Kod', () => this.showCode(), 'Zapisz lub wczytaj kod twarzy');
+    const views = el('div', 'views');
+    [['Przód', 0, 0.05], ['¾', 0.6, 0.06], ['Profil', Math.PI / 2, 0.03], ['Tył', Math.PI, 0.2]].forEach(([n, az, e]) => {
+      const b = el('button', 'tbtn sm', n); b.onclick = () => this.viewer.focus([0, 1.5, 1.5], 98, az, e); views.appendChild(b);
+    });
+    const light = el('select', 'light');
+    [['studio', 'Studio'], ['soft', 'Miękkie'], ['dramatic', 'Dramatyczne'], ['daylight', 'Dzienne']].forEach(([v, n]) => light.appendChild(new Option(n, v)));
+    light.onchange = () => { this.state.light = light.value; this.viewer.setLight(light.value); this.pushUndo(); };
+    this.lightSel = light;
+    top.append(tools, views, light);
+
+    const nav = el('nav', 'cats');
+    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra', 'etap 3'], ['hair', 'Fryzura', 'etap 4'], ['photo', 'Ze zdjęcia', 'etap 5']];
+    this.catBtns = {};
+    for (const [id, name, soon] of cats) {
+      const b = el('button', 'cat' + (soon ? ' soon' : ''), `<span>${name}</span>${soon ? `<em>${soon}</em>` : ''}`);
+      b.onclick = () => this.select(id); nav.appendChild(b); this.catBtns[id] = b;
+    }
+    const panel = this.panel = el('aside', 'panel');
+    const meas = this.measEl = el('section', 'meas');
+    const measBtn = el('button', 'meas-toggle', 'Pomiary');
+    measBtn.onclick = () => { meas.classList.toggle('open'); this.updateMeasures(); };
+    r.append(top, nav, panel, meas, measBtn);
+
+    window.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); this.doUndo(); }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) { e.preventDefault(); this.doRedo(); }
+    });
+    this.viewer.onFrame.push(() => { if (this._measDirty && meas.classList.contains('open')) { this._measDirty = false; this.updateMeasures(); } });
+  }
+
+  select(cat) {
+    this.cat = cat;
+    for (const [id, b] of Object.entries(this.catBtns)) b.classList.toggle('on', id === cat);
+    const f = FOCUS[cat]; if (f) this.viewer.focus(...f);
+    const p = this.panel; p.innerHTML = '';
+    const title = [...CATEGORIES, ['genetics', 'Genetyka'], ['skin', 'Skóra'], ['hair', 'Fryzura'], ['photo', 'Ze zdjęcia']].find(c => c[0] === cat)[1];
+    p.appendChild(el('h2', null, title));
+    this.sliders = [];
+    if (cat === 'genetics') return this.buildGenetics(p);
+    if (cat === 'skin' || cat === 'hair' || cat === 'photo') {
+      const t = { skin: 'Realistyczna skóra (SSS, pory, melanina/hemoglobina, zmarszczki wieku) – następny etap.', hair: 'Silnik fryzur: linia włosów (Norwood), fade w numerach nasadki, pasma z cieniowaniem Marschnera – etap 4–5.', photo: 'Dopasowanie twarzy ze zdjęcia (MediaPipe, 478 punktów) – etap 5.' }[cat];
+      p.appendChild(el('p', 'soon-note', t)); return;
+    }
+    if (cat === 'tissue') this.buildAge(p);
+    if (cat === 'eyes') this.buildIris(p);
+    for (const d of this.rig.defs.filter(d => d.cat === cat && !d.hidden)) this.addSlider(p, d);
+  }
+
+  addSlider(p, d, opt = {}) {
+    const row = el('div', 'row');
+    const get = opt.get || (() => this.model.get(d.id)), set = opt.set || (v => this.model.set(d.id, v));
+    const step = opt.step || ((d.max - d.min) > 30 ? 0.5 : 0.1);
+    row.innerHTML = `<div class="lab"><span class="name">${d.label}</span><span class="val"></span><button class="rst" title="Wyzeruj">↺</button></div>
+      <input type="range" min="${d.min}" max="${d.max}" step="${step}">`;
+    if (d.hint) row.title = d.hint;
+    const inp = row.querySelector('input'), val = row.querySelector('.val');
+    const show = () => { const v = get(); inp.value = v; val.textContent = opt.fmt ? opt.fmt(v) : fmt(v, d.unit); row.classList.toggle('mod', Math.abs(v - (opt.zero ?? 0)) > 1e-6); const k = (v - d.min) / (d.max - d.min) * 100; inp.style.setProperty('--k', k + '%'); };
+    inp.oninput = () => { set(+inp.value); show(); this._measDirty = true; };
+    inp.onchange = () => this.pushUndo();
+    row.querySelector('.rst').onclick = () => { set(opt.zero ?? 0); show(); this.pushUndo(); this._measDirty = true; };
+    if (!opt.noHL) {
+      row.onmouseenter = () => this.highlight(d.id); row.onmouseleave = () => this.highlight(null);
+    }
+    show(); this.sliders.push(show); p.appendChild(row); return row;
+  }
+
+  buildGenetics(p) {
+    p.appendChild(el('p', 'note', 'Twarz bazowa i losowanie pochodzą ze statystycznego modelu skanów prawdziwych twarzy (ICT-FaceKit, 100 cech). Suwaki anatomiczne w kolejnych zakładkach działają na tym.'));
+    const b = el('button', 'big', 'Losuj twarz'); b.onclick = () => this.randomize(); p.appendChild(b);
+    const masc = this.rig.defs.find(d => d.id === 'masc');
+    this.addSlider(p, masc, { step: 0.05, fmt: v => v.toFixed(2), zero: 0 });
+    this.addSlider(p, { label: 'Zmienność losowania', min: 0.2, max: 2, unit: 'σ' }, { get: () => this.state.sigma, set: v => { this.state.sigma = v; }, step: 0.05, fmt: v => v.toFixed(2) + ' σ', zero: 0.8, noHL: true });
+    p.appendChild(el('h3', null, 'Cechy modelu (główne składowe)'));
+    for (let k = 0; k < 24; k++) {
+      this.addSlider(p, { label: `Cecha ${k + 1}`, min: -3, max: 3, unit: 'σ' }, {
+        get: () => this.model.ident[k], set: v => this.model.setIdent(k, v), step: 0.05, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) + ' σ', noHL: true,
+      });
+    }
+  }
+
+  buildAge(p) {
+    this.addSlider(p, { label: 'Wiek', min: 18, max: 80, unit: 'lat', hint: 'Opadanie tkanek, cieńsze wargi, zapadnięte skronie, dłuższe uszy. Zmarszczki i siwienie dojdą w etapach skóry i włosów.' },
+      { get: () => this.state.age, set: v => { this.state.age = v; this.applyAge(); }, step: 1, fmt: v => `${v} lat`, zero: 25, noHL: true });
+  }
+
+  buildIris(p) {
+    const wrap = el('div', 'swatches');
+    for (const [n, c] of Object.entries(IRIS)) {
+      const s = el('button', 'sw' + (this.state.iris === n ? ' on' : '')); s.title = n;
+      s.style.background = `radial-gradient(circle, #000 18%, rgb(${c.map(v => v * 330 | 0)}) 22%, rgb(${c.map(v => v * 200 | 0)}) 70%, #111 74%)`;
+      s.onclick = () => { this.state.iris = n; this.applyIris(); wrap.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === s)); this.pushUndo(); };
+      wrap.appendChild(s);
+    }
+    p.appendChild(el('h3', null, 'Kolor tęczówki')); p.appendChild(wrap); p.appendChild(el('h3', null, 'Kształt'));
+  }
+
+  refresh() { for (const s of this.sliders || []) s(); this.lightSel.value = this.state.light; this._measDirty = true; }
+
+  updateMeasures() {
+    const m = this.measures(this.model.P), e = this.measEl;
+    const bar = (v, n) => { const d = (v - n) / n; return `<i style="left:${50 + Math.max(-1, Math.min(1, d * 5)) * 48}%"></i>`; };
+    e.innerHTML = `<h3>Pomiary <small>szare = średnia ze skanów (model bazowy)</small></h3>` +
+      m.rows.map(r => `<div class="m"><span>${r.name}</span><b>${r.value.toFixed(0)} mm</b><em>${r.norm.toFixed(0)}</em><span class="bar">${bar(r.value, r.norm)}</span></div>`).join('') +
+      m.idx.map(r => `<div class="m idx"><span title="${r.desc}">${r.name}</span><b>${r.value.toFixed(1)}</b><em>${r.norm.toFixed(1)}</em><span class="bar">${bar(r.value, r.norm)}</span></div>`).join('');
+  }
+
+  showCode() {
+    const d = el('div', 'modal');
+    d.innerHTML = `<div class="box"><h3>Kod twarzy</h3><textarea spellcheck="false"></textarea>
+      <div class="acts"><button class="tbtn" data-a="copy">Kopiuj</button><button class="tbtn" data-a="load">Wczytaj</button><button class="tbtn" data-a="save">Zapisz lokalnie</button><button class="tbtn" data-a="close">Zamknij</button></div>
+      <div class="saved"></div></div>`;
+    const ta = d.querySelector('textarea'); ta.value = this.code();
+    const list = () => { let s = []; try { s = JSON.parse(localStorage.getItem('hhhs.saved') || '[]'); } catch {} return s; };
+    const draw = () => {
+      const s = list(), box = d.querySelector('.saved'); box.innerHTML = s.length ? '<h4>Zapisane</h4>' : '';
+      s.forEach((x, i) => { const b = el('button', 'tbtn sm', x.name); b.onclick = () => { this.fromCode(x.code); ta.value = x.code; }; box.appendChild(b); });
+    };
+    d.onclick = e => {
+      const a = e.target.dataset.a; if (!a && e.target !== d) return;
+      if (a === 'copy') navigator.clipboard?.writeText(ta.value);
+      if (a === 'load') try { this.fromCode(ta.value); } catch (err) { alert('Nieprawidłowy kod'); }
+      if (a === 'save') { const s = list(); s.unshift({ name: new Date().toLocaleString('pl-PL'), code: this.code() }); try { localStorage.setItem('hhhs.saved', JSON.stringify(s.slice(0, 30))); } catch {} draw(); }
+      if (a === 'close' || e.target === d) d.remove();
+    };
+    draw(); document.body.appendChild(d);
+  }
+}
