@@ -12,7 +12,9 @@ import { nameModes } from './head/modes.js';
 import { skinAttributes, patchSkin } from './render/skin.js';
 import { Cavity } from './render/cavity.js';
 import { EYE_U } from './render/eyes.js';
-import * as photo from './photo/fit.js';
+import * as photo0 from './photo/fit.js';
+import { detectProfile } from './photo/profile.js';
+const photo = { ...photo0, detectProfile };
 import { HairSystem } from './hair/hair.js';
 
 const viewer = new Viewer(document.getElementById('view'));

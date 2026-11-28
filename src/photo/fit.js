@@ -4,6 +4,7 @@
 // (blendshape'y ARKit ICT), wynik jest twarzą neutralną.
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import { toneColor } from '../render/skin.js';
+import { profileFeatures } from './profile.js';
 import MPMAP from './mpmap.json';   // punkt MediaPipe -> [wierzchołek ICT, rms cm] (kalibracja: 8 twarzy × 4 widoki, tools: patrz HANDOFF)
 
 const OVAL = new Set([10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]);
@@ -80,7 +81,7 @@ const mul3 = (R, v) => [R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2], R[1][0
 const FIT_CATS = ['forehead', 'eyes', 'nose', 'cheeks', 'maxilla', 'mouth', 'jaw'];
 
 // det: wynik detectFace; opcje: reg (siła regularyzacji), K (liczba cech PCA), controls (czy kontrolki)
-export function fitFace(model, rig, det, { reg = 1, K = 50, controls = true, zw = 0.3, fixScale = true } = {}) {
+export function fitFace(model, rig, det, { reg = 1, K = 50, controls = true, zw = 0.3, fixScale = true, profile = null, profileWeight = 2 } = {}) {
   const ict = model.ict, N = ict.N, base = ict.base, IS = ict.meta.identScale, ES = ict.meta.exprScale;
   // --- ekspresja ze zdjęcia (ARKit) -> ICT ---
   const ex = new Float64Array(ict.E);
@@ -111,9 +112,53 @@ export function fitFace(model, rig, det, { reg = 1, K = 50, controls = true, zw 
   const getB = c => { if (c.B) return c.B; const out = new Float64Array(nU * 3); for (const [v, w] of c.vs) { const b = getB1(v); for (let i = 0; i < out.length; i++) out[i] += b[i] * w; } return (c.B = out); };
   const base0 = c => { if (c.x0) return c.x0; const x = [0, 0, 0], e = [0, 0, 0]; for (const [v, w] of c.vs) { exprAt(v, e); for (let d = 0; d < 3; d++) x[d] += (base[3 * v + d] + e[d]) * w; } return (c.x0 = x); };
   const pos = c => { const b = getB(c), p = base0(c).slice(); for (let i = 0; i < nU; i++) { if (!u[i]) continue; p[0] += b[3 * i] * u[i]; p[1] += b[3 * i + 1] * u[i]; p[2] += b[3 * i + 2] * u[i]; } return p; };
-  let pose = null, err = 0;
+  let pose = null, err = 0, profErr = 0, lastProf = null;
+  // --- profil (zdjęcie z boku): kandydaci na sylwetkę z boku = skóra blisko linii środkowej, z przodu ---
+  const pc = [];
+  if (profile) for (let v = 0; v <= ict.parts.face[1]; v++) if (!ict.isEar[v] && Math.abs(base[3 * v]) < 2.2 && base[3 * v + 2] > 4) pc.push(v);
+  const posV = v => { const b = getB1(v), p = [base[3 * v], base[3 * v + 1], base[3 * v + 2]]; for (let i = 0; i < nU; i++) { if (!u[i]) continue; p[0] += b[3 * i] * u[i]; p[1] += b[3 * i + 1] * u[i]; p[2] += b[3 * i + 2] * u[i]; } return p; };
+  const LI = rig.landmarks;
+  const profileRows = (AtA, Atb) => {
+    const bin = 0.15, P = pc.map(v => [v, posV(v)]);
+    const yTop = base[3 * LI.g + 1] + 4.4, yBot = base[3 * LI.me + 1] - 1.6, nb = Math.ceil((yTop - yBot) / bin);
+    const zb = new Float64Array(nb).fill(-1e9), vb = new Int32Array(nb).fill(-1);
+    for (const [v, p] of P) { const k = Math.floor((yTop - p[1]) / bin); if (k >= 0 && k < nb && p[2] > zb[k]) { zb[k] = p[2]; vb[k] = v; } }
+    const f = Array.from(zb, z => z > -1e8 ? z : NaN);
+    const C = profile.curve, fp = profile.feats;
+    // model: czubek nosa i broda z punktów antropometrycznych (pewne), zakres krzywej: gładzizna..broda
+    const prnM = posV(LI.prn), pgM = posV(LI.pg), gM = posV(LI.g);
+    const kg = Math.max(0, Math.floor((yTop - gM[1]) / bin) - 3), kpg = Math.min(nb - 1, Math.floor((yTop - pgM[1]) / bin) + 6);
+    const Mcurve = []; for (let k = kg; k <= kpg; k++) if (isFinite(f[k])) Mcurve.push([f[k], yTop - (k + 0.5) * bin]);
+    // zdjęcie: czubek nosa = max w środku, broda = max w dolnej części twarzy
+    const prnP = fp.prn, pgP = (() => { let b = -1, bv = -1e9; for (let i = Math.round(prnP + fp.faceN * 0.2); i < fp.faceN; i++) { const v = C[i] && C[i][0]; if (isFinite(v) && v > bv) { bv = v; b = i; } } return b; })();
+    if (prnP < 0 || pgP < 0) return;
+    const sim = (A, Bp) => { // A (zdjęcie) -> Bp (model), liczby zespolone
+      const n = A.length, ma = [0, 0], mb = [0, 0]; A.forEach((p, i) => { ma[0] += p[0]; ma[1] += p[1]; mb[0] += Bp[i][0]; mb[1] += Bp[i][1]; }); ma[0] /= n; ma[1] /= n; mb[0] /= n; mb[1] /= n;
+      let ar = 0, ai = 0, nn = 0; A.forEach((p, i) => { const px = p[0] - ma[0], py = p[1] - ma[1], qx = Bp[i][0] - mb[0], qy = Bp[i][1] - mb[1]; ar += qx * px + qy * py; ai += qy * px - qx * py; nn += px * px + py * py; });
+      ar /= nn; ai /= nn; return p => { const px = p[0] - ma[0], py = p[1] - ma[1]; return [mb[0] + ar * px - ai * py, mb[1] + ai * px + ar * py]; };
+    };
+    let map = sim([C[prnP], C[pgP]], [[prnM[2], prnM[1]], [pgM[2], pgM[1]]]);
+    // segment zdjęcia odpowiadający gładziźnie..brodzie (z zapasem) i ICP po krzywej modelu
+    const span = pgP - prnP, Pseg = C.slice(Math.max(0, Math.round(prnP - span * 1.6)), Math.min(C.length, Math.round(pgP + span * 0.25))).filter(p => isFinite(p[0]));
+    const closest = q => { let best = null, bd = 1e9; for (let i = 1; i < Mcurve.length; i++) { const a = Mcurve[i - 1], b = Mcurve[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1; let t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); const c = [a[0] + dx * t, a[1] + dy * t], d = (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2; if (d < bd) { bd = d; best = c; } } return best; };
+    for (let k = 0; k < 12; k++) { const A = Pseg.map(map), Bm = A.map(closest); map = sim(Pseg, Bm); }
+    const Cm = Pseg.map(map).sort((a, b) => b[1] - a[1]);
+    const zAt = y => { for (let i = 1; i < Cm.length; i++) if (Cm[i][1] <= y) { const a = Cm[i - 1], b = Cm[i], t = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * t; } return NaN; };
+    lastProf = { n: Pseg.length };
+    const fm = { g: kg + 3, pg: kpg - 6 };
+    const kTop = Math.max(0, fm.g), kBot = Math.min(nb - 1, fm.pg + Math.round(0.8 / bin));
+    profErr = 0; let pn = 0;
+    for (let k = kTop; k <= kBot; k++) {
+      const v = vb[k]; if (v < 0) continue; const y = yTop - (k + 0.5) * bin, zt = zAt(y); if (!isFinite(zt)) continue;
+      const r = zt - f[k], b = getB1(v), w = profileWeight;
+      if (Math.abs(r) > 1.5) continue;   // odrzucenie błędów segmentacji
+      for (let i = 0; i < nU; i++) { const a = b[3 * i + 2]; if (!a) continue; Atb[i] += w * a * r; for (let j = 0; j <= i; j++) { const aj = b[3 * j + 2]; if (aj) AtA[i * nU + j] += w * a * aj; } }
+      profErr += Math.abs(r); pn++;
+    }
+    profErr = pn ? profErr / pn : 0;
+  };
   let s0 = 0;   // skala ustalona na średniej twarzy (absolutna wielkość głowy jest niewidoczna na zdjęciu)
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < (profile ? 9 : 6); it++) {
     const X = corr.map(c => pos(c)), T = corr.map(c => det.pts[c.mp]);
     pose = similarity(X, T, corr.map(c => c.w));
     if (fixScale) { if (!s0) s0 = pose.s; else { const k = s0 / pose.s; const mx = [0, 0, 0], mt = [0, 0, 0]; let sw = 0; corr.forEach((c, i) => { sw += c.w; for (let d = 0; d < 3; d++) { mx[d] += X[i][d] * c.w; mt[d] += T[i][d] * c.w; } }); const Rm = mul3(pose.R, mx.map(x => x / sw)); pose.s = s0; pose.t = mt.map((x, d) => x / sw - s0 * Rm[d]); } }
@@ -133,6 +178,7 @@ export function fitFace(model, rig, det, { reg = 1, K = 50, controls = true, zw 
       }
       const fx = pos(c), Rf = mul3(R, fx); err += c.w * Math.hypot(Rf[0] + t[0] / s - T0[0] / s, Rf[1] + t[1] / s - T0[1] / s); ew += c.w;
     }
+    if (profile && it >= 1) profileRows(AtA, Atb);
     for (let i = 0; i < nU; i++) { for (let j = 0; j < i; j++) AtA[j * nU + i] = AtA[i * nU + j]; AtA[i * nU + i] += lam[i]; }
     const sol = solveSym(AtA, Atb, nU);
     for (let i = 0; i < nU; i++) u[i] = sol[i];
@@ -147,7 +193,7 @@ export function fitFace(model, rig, det, { reg = 1, K = 50, controls = true, zw 
   model.values.masc = 0;
   ctrl.forEach((d, c) => { model.values[d.id] = +u[K + c].toFixed(2); });
   model.dirty = true;
-  return { err2d: err * 10, points: corr.length, pose, expr: ex };
+  return { err2d: err * 10, points: corr.length, pose, expr: ex, profErr: profErr * 10, prof: lastProf };
 }
 
 // kolor skóry ze zdjęcia: policzki + czoło (średnia, sRGB -> liniowo) -> melanina i podton

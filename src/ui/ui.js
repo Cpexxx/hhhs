@@ -306,24 +306,32 @@ export class UI {
 
   buildPhoto(p) {
     const F = window.app.photo, st = this.photoState || (this.photoState = { gain: 1, reg: 1, skin: true });
-    p.appendChild(el('p', 'note', 'Wczytaj zdjęcie twarzy na wprost (dobre światło, neutralna mina). MediaPipe znajduje 478 punktów twarzy, a program dobiera cechy i suwaki anatomiczne. To przybliżenie: z jednego zdjęcia dobrze widać proporcje z przodu, gorzej głębię (profil nosa, wysunięcie żuchwy) – popraw je potem suwakami.'));
+    p.appendChild(el('p', 'note', 'Wczytaj zdjęcie na wprost (równe światło, neutralna mina, bez okularów) i najlepiej drugie dokładnie z boku. Z przodu: 478 punktów MediaPipe, z boku: linia profilu (czoło, nos, usta, broda). Wynik to przybliżenie – dopracuj suwakami.'));
     const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
-    const pick = el('button', 'big', 'Wybierz zdjęcie'); pick.onclick = () => inp.click();
-    const cv = el('canvas', 'photo-prev'); const info = el('p', 'note', st.msg || '');
-    p.append(pick, inp, cv, info);
+    const pick = el('button', 'big', '1. Zdjęcie z przodu'); pick.onclick = () => inp.click();
+    const inp2 = el('input'); inp2.type = 'file'; inp2.accept = 'image/*'; inp2.style.display = 'none';
+    const pick2 = el('button', 'big', '2. Zdjęcie z profilu (opcjonalnie)'); pick2.onclick = () => inp2.click();
+    const cv = el('canvas', 'photo-prev'), cv2 = el('canvas', 'photo-prev'); const info = el('p', 'note', st.msg || '');
+    p.append(pick, inp, cv, pick2, inp2, cv2, info);
     const draw = () => {
       if (!st.img) { cv.style.display = 'none'; return; }
       const W = 300, H = Math.round(W * st.img.naturalHeight / st.img.naturalWidth); cv.width = W; cv.height = H; cv.style.display = 'block';
       const g = cv.getContext('2d'); g.drawImage(st.img, 0, 0, W, H);
       if (st.det) { g.fillStyle = 'rgba(240,201,138,.9)'; for (const q of st.det.raw.slice(0, 468)) { g.fillRect(q.x * W - 0.8, q.y * H - 0.8, 1.6, 1.6); } }
+      if (st.img2) {
+        const W2 = 300, H2 = Math.round(W2 * st.img2.naturalHeight / st.img2.naturalWidth); cv2.width = W2; cv2.height = H2; cv2.style.display = 'block';
+        const g2 = cv2.getContext('2d'); g2.drawImage(st.img2, 0, 0, W2, H2);
+        if (st.prof) { const k = W2 / st.prof.W, d = st.prof.dir; g2.strokeStyle = 'rgba(240,201,138,.95)'; g2.lineWidth = 2; g2.beginPath(); let first = true;
+          for (const [x, y] of st.prof.curve) { if (!isFinite(x)) continue; const px = (d > 0 ? x : st.prof.W - x) * k, py = -y * k; first ? g2.moveTo(px, py) : g2.lineTo(px, py); first = false; } g2.stroke(); }
+      } else cv2.style.display = 'none';
     };
     const fit = () => {
       if (!st.det) return;
-      const r = F.fitFace(this.model, this.rig, st.det, { reg: st.reg });
+      const r = F.fitFace(this.model, this.rig, st.det, { reg: st.reg, profile: st.prof || null, profileWeight: 3 });
       st.id0 = Float32Array.from(this.model.ident); st.v0 = { ...this.model.values };
       applyGain();
       if (st.skin) { const sk = F.skinFromPhoto(st.img, st.det); Object.assign(this.state.skin, { melanin: sk.melanin, undertone: sk.undertone }); this.applySkin(); }
-      st.msg = `Dopasowano: ${r.points} punktów, średni błąd ${r.err2d.toFixed(1)} mm (na zdjęciu).`; info.textContent = st.msg; this.pushUndo();
+      st.msg = `Dopasowano: ${r.points} punktów, średni błąd ${r.err2d.toFixed(1)} mm (przód)` + (st.prof ? `, profil ${r.profErr.toFixed(1)} mm.` : '.'); info.textContent = st.msg; this.pushUndo();
     };
     const applyGain = () => {
       if (!st.id0) return; const g = st.gain;
@@ -338,6 +346,14 @@ export class UI {
       try { st.det = await F.detectFace(img); } catch (e) { info.textContent = 'Błąd detekcji: ' + e.message; return; }
       if (!st.det) { info.textContent = 'Nie znaleziono twarzy na zdjęciu.'; return; }
       draw(); fit();
+    };
+    inp2.onchange = async () => {
+      const f = inp2.files[0]; if (!f) return;
+      const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); st.img2 = img; st.prof = null; draw();
+      info.textContent = 'Szukam linii profilu…';
+      try { st.prof = await F.detectProfile(img); } catch (e) { info.textContent = 'Błąd segmentacji: ' + e.message; return; }
+      if (!st.prof) { info.textContent = 'Nie znaleziono twarzy z profilu.'; return; }
+      draw(); if (st.det) fit(); else info.textContent = 'Profil gotowy – wczytaj jeszcze zdjęcie z przodu.';
     };
     draw();
     this.addSlider(p, { label: 'Siła dopasowania', min: 0, max: 1.6, hint: 'Mnożnik odchyleń od twarzy średniej. MediaPipe uśrednia rysy, więc lekkie wzmocnienie (1,2–1,4) bywa bliższe zdjęciu.' },

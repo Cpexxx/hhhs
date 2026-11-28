@@ -46,7 +46,9 @@ src/hair/hair.js            HairSystem: parametry, presety (HAIR_STYLES), genero
 src/photo/fit.js            ZE ZDJĘCIA: MediaPipe Face Landmarker (lokalnie: public/mediapipe), tabela mpmap.json
                             (468 punktów -> wierzchołek ICT + rms), Procrustes (skala ustalona) + ważone LSQ z ridge na
                             PCA (K=50) i kontrolkach FIT_CATS, mimika ze zdjęcia odejmowana (ARKit), skinFromPhoto
-src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
+src/photo/profile.js        PROFIL: segmentacja MediaPipe selfie_multiclass (skóra twarzy vs włosy) -> krawędź po stronie nosa;
+                            w fitFace: sylwetka modelu z boku, start od czubka nosa i brody, ICP krzywej, reszty z
+          automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
 electron/main.cjs           okno + protokół app:// (fetch nie działa na file://)
 tools/build_ict.py          ICT-FaceKit → public/assets/ict.bin (python3 + numpy)
@@ -106,6 +108,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 9 (2026-11-28): drugie zdjęcie (profil) w dopasowaniu; testy syntetyczne: profil poprawia nos/brodę, 3D ≈ neutralna.
 - Runda 8 (2026-11-28): dopasowanie ze zdjęcia (MediaPipe, kalibracja 468 punktów, kolor skóry), naprawa converge().
 - Runda 7 (2026-11-28): 29 fryzur z trendów 2025/26 (55 presetów razem), burst/drop/blurry fade, faux hawk, high-top.
 - Runda 6 (2026-11-28): jakość – akumulacja progresywna, cień włosów, realistyczne oczy (refrakcja, tęczówka, refleksy, źrenica).
