@@ -167,12 +167,14 @@ export function combDir(p, th, ph, n, topW, H, ref, rnd) {
       top = major ? add(proj([-s, 0, 0]), back, 0.55) : add(proj([s, -0.3, 0]), back, 0.2);
       break;
     }
+    case 'middle': { const sx = p[0] >= 0 ? 1 : -1; top = add(add(proj([sx, -0.4, 0]), back, 0.25), down, 0.35); break; }
+    case 'bun': { const b = ref.bun; top = proj([b[0] - p[0], b[1] - p[1], b[2] - p[2]]); break; }
     case 'natural': { const c = ref.crown; top = add(proj([p[0] - c[0], p[1] - c[1], p[2] - c[2]]), down, 0.3); break; }
     default: { // messy
       const a = rnd() * Math.PI * 2; top = proj([Math.cos(a), 0.6 + Math.sin(a) * 0.4, Math.sin(a * 1.3)]);
     }
   }
-  const side = add(down, back, 0.45);
+  const side = H.comb === 'bun' ? (() => { const b = ref.bun; return [b[0] - p[0], b[1] - p[1], b[2] - p[2]]; })() : add(down, back, 0.45);
   let d = add(proj(side), proj(top), 0); d = [side[0] * (1 - topW) + top[0] * topW, side[1] * (1 - topW) + top[1] * topW, side[2] * (1 - topW) + top[2] * topW];
   // tekstura: losowe odchylenie
   const j = H.texture * 0.6; d = add(d, [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], j);

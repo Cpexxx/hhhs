@@ -35,6 +35,10 @@ src/hair/strands.js         generator: korzenie na trójkątach skóry, marsz po
                             fale, zlepianie do prowadnic; kark (ph < -48°) prosto wzdłuż normalnej
 src/hair/render.js          wstążki do kamery w shaderze, pokrycie stochastyczne (cienkie włosy), Kajiya + 2 płaty
                             połysku, samocieniowanie warstw, kolor z eu/feomelaniny (skalibrowany), siwizna; follow()
+src/hair/long.js            długie/kręcone: kolidery (głowa z HeadField, uszy – wypychanie w bok tylko po swojej stronie,
+                            szyja, barki – wypychanie w górę), simulate (Verlet + FTL, hold do kształtu, wygładzanie,
+                            pętle -> powrót do spoczynku), applyCurl (helisa wspólna dla kosmyka), childFrom (kosmyki/liny),
+                            afroPath, bunPath2 (kok), cornrowPath (rzędy jak równoleżniki wokół osi x)
 src/hair/hair.js            HairSystem: parametry, presety (HAIR_STYLES), generowanie z opóźnieniem, skóra głowy (scalp)
 src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
@@ -67,6 +71,8 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- Długie włosy: kolizje radialne z uszami/barkami odwracały pasma i zakleszczały je – patrz komentarze w long.js.
+  Kontrola: skrypt liczący sumę kątów zgięcia pasma (>8 rad = pętla), cel 0.
 - Włosy: alpha-to-coverage NIE sumuje cienkich włosów (ten sam wzór próbek) – stąd pokrycie stochastyczne w shaderze.
 - Shader włosów: światło / π (jak three), inaczej 3× za jasno. AgX rozjaśnia ciemne tony – kolory kalibrowane renderem.
 - Promienie z środka głowy są styczne do szyi – nie rzutuj włosów karku przez HeadField.
@@ -85,6 +91,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 5 (2026-11-28): długie (fizyka), skręt 1–4C, afro, twisty, dready, kok, cornrows, mullet, curtains, flow.
 - Runda 4 (2026-11-28): fryzury cz. 1 – linia włosów/Norwood, 14 presetów, fade w nasadkach, pasma, kolor włosów.
 - Runda 3 (2026-11-28): realistyczna skóra (shader), studio PMREM, okluzja z wklęsłości, melanina/podton, znamiona.
 - Runda 2 (2026-11-28): brwi (włoski), naprawione rzęsy, kolor skóry i regionów, zakładka Skóra, nazwy cech PCA, błąd geodezji.

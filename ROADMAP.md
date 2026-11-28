@@ -49,7 +49,8 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [ ] Gęstsza siatka tyłu głowy (łysina z bliska).
 
 ## Etap 5. Fryzury cz. 2 + zdjęcie
-- [ ] Dłuższe: curtains, flow, long, man bun, mullet; skręt 1A–4C: afro, twisty, dready, cornrows, 360 waves.
+- [x] Dłuższe (runda 5): curtains, flow, długie proste/falowane, man bun, mullet; skręt 1–4C, afro (+ z fadem), twisty, dready, cornrows.
+- [ ] 360 waves, warkocze luźne, długie dready do pasa; włosy rzucające cień; szybsza symulacja (Web Worker).
 - [ ] Dopasowanie ze zdjęcia: MediaPipe Face Landmarker (478 pkt) → kamera + PCA + kontrolki; opcjonalnie tekstura z foto.
 
 ## Etap 6. UI, zapis, wydajność

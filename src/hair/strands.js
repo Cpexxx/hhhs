@@ -1,6 +1,7 @@
 // Generator pasm: korzenie na trójkątach skóry (gęstość z linii włosów), marsz po powierzchni głowy na zadanej
 // wysokości (warstwy – brak przenikania skóry), unoszenie (quiff), grawitacja, fale, zlepianie w kosmyki.
 import { HeadField, densityAt, zoneLength, combDir } from './scalp.js';
+import { makeColliders, simulate, applyCurl, childFrom, afroPath, bunPath2, cornrowPath } from './long.js';
 
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -10,7 +11,7 @@ export function hairRefs(model, Li, hf) {
   const g = v(Li.g), op = v(Li.op), t = v(Li.t), et = v(Li.earTop), el = v(Li.earLobe), vx = v(Li.v), ft = v(Li.ft), eb = v(Li.earBack);
   const ref = {
     tr: g[1] + 4.4, sb: t[1] - 0.6, earTop: et[1], nape: op[1] - 10.3,
-    crown: [0, vx[1] - 1.6, op[2] + 4.2], ear: [Math.abs(t[0]) + 0.2, (et[1] + el[1]) / 2, t[2] - 1.0],
+    crown: [0, vx[1] - 1.6, op[2] + 4.2], bun: [0, vx[1] - 2.6, op[2] + 0.6], ear: [Math.abs(t[0]) + 0.2, (et[1] + el[1]) / 2, t[2] - 1.0],
   };
   if (hf) { // azymuty charakterystycznych miejsc (zależą od kształtu głowy)
     const az = p => Math.abs(hf.angles(Math.abs(p[0]), p[1], p[2])[0]);
@@ -68,7 +69,7 @@ export function generateHair(model, Li, H, opt = {}) {
   };
 
   // --- marsz jednego włosa po powierzchni ---
-  const march = (root, rr) => {
+  const march = (root, rr, free = false) => {
     const [th0, ph0] = hf.angles(...root.p);
     const { d: dens, above } = densityAt(root.p, th0, ph0, H, ref, false);
     let { L, topW } = zoneLength(root.p, th0, ph0, above, H, ref);
@@ -82,13 +83,16 @@ export function generateHair(model, Li, H, opt = {}) {
     a0 = Math.min(85, a0 + (rr() - 0.5) * 20 * (0.4 + H.texture));
     const layer = 0.04 + rr() * (0.15 + H.volume * 0.75 * sm(0.5, 6, L)) * (0.6 + 0.4 * topW);
     const pts = new Float32Array((nseg + 1) * 3);
+    // odchylenie czesania stałe dla pasma (losowane co krok dawało poszarpane, „puszyste” pasma)
+    const fixed = [rr(), rr(), rr(), rr()]; let ci = 0; const crnd = () => fixed[(ci++) % 4];
     // nisko na karku promienie z środka głowy biegną stycznie do szyi – tam prosty włos wzdłuż normalnej skóry
     if (ph0 < -48) {
       const [ta, tb, tc] = root.tri, Pm = model.P;
       const e1 = [0, 1, 2].map(j => Pm[3 * tb + j] - Pm[3 * ta + j]), e2 = [0, 1, 2].map(j => Pm[3 * tc + j] - Pm[3 * ta + j]);
       let n = normalize([e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]);
       if (n[2] > 0.3) n = n.map(x => -x);   // na karku normalna w tył
-      let d = normalize([0, -1, -0.3]); const dn = dot(d, n); d = normalize(d.map((x, i) => x - dn * n[i]));
+      let d = H.comb === 'bun' ? normalize([ref.bun[0] - root.p[0], ref.bun[1] - root.p[1], ref.bun[2] - root.p[2]]) : normalize([0, -1, -0.3]);
+      const dn = dot(d, n); d = normalize(d.map((x, i) => x - dn * n[i]));
       const aa = a0 * Math.PI / 180;
       for (let k = 0; k <= nseg; k++) {
         const s1 = step * k, hh = 0.015 + s1 * Math.sin(aa) * 0.8, tt = s1 * Math.cos(aa);
@@ -109,7 +113,7 @@ export function generateHair(model, Li, H, opt = {}) {
       const hh = h + lift * Math.sin(Math.PI * Math.min(1, s / Math.max(1, L * 0.9)));
       pts[3 * k] = base[0] + n[0] * hh + off[0]; pts[3 * k + 1] = base[1] + n[1] * hh + off[1]; pts[3 * k + 2] = base[2] + n[2] * hh + off[2];
       if (k === nseg) break;
-      const cd = combDir(base, th, ph, n, topW, H, ref, rr);
+      const cd = combDir(base, th, ph, n, topW, H, ref, crnd);
       dir = dir ? normalize(mix(dir, cd, 0.35)) : cd;
       // grawitacja dla długich na bokach/tyle
       if (L > 3) { const g = sm(3, 12, L) * 0.25 * (1 - topW * 0.6); dir = normalize([dir[0], dir[1] - g, dir[2]]); const dn = dot(dir, n); dir = normalize(dir.map((x, i) => x - dn * n[i])); }
@@ -124,10 +128,20 @@ export function generateHair(model, Li, H, opt = {}) {
       a *= 0.55 + 0.25 * H.stiff;   // włos się kładzie
       s += step;
       void Rr;
+      // długie: poniżej uszu kończy się „uczesanie" – reszta prosto w dół (ułoży ją symulacja)
+      if (free && k >= 2 && (ph < -28 || (L - s) > 0 && s > 14)) {
+        const last = [pts[3 * k], pts[3 * k + 1], pts[3 * k + 2]], prevP = [pts[3 * k - 3], pts[3 * k - 2], pts[3 * k - 1]];
+        let d = normalize([last[0] - prevP[0], last[1] - prevP[1] - step * 0.8, last[2] - prevP[2]]);
+        for (let q = k + 1; q <= nseg; q++) { const t = q - k; for (let j = 0; j < 3; j++) pts[3 * q + j] = last[j] + d[j] * step * t; }
+        break;
+      }
     }
     return { pts, L, dens };
   };
 
+  const maxL = Math.max(H.top, H.fringe, H.sides, H.back, H.napeL);
+  const mode = H.rows >= 1 ? 'rows' : H.afro ? 'afro' : H.comb === 'bun' ? 'bun' : (maxL > 6 || H.rope || H.curl > 0.05) ? 'long' : 'short';
+  if (mode !== 'short') return generateLong({ mode, model, H, hf, ref, roots, march, R });
   const gpaths = guides.map((g, i) => march(g, rng(1000 + i * 7)));
   const strands = [];
   roots.forEach((r, i) => {
@@ -159,3 +173,54 @@ export function generateHair(model, Li, H, opt = {}) {
 function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 function normalize(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+// długie / kręcone / afro / kok / liny / cornrows
+function generateLong({ mode, model, H, hf, ref, roots, march, R }) {
+  const col = makeColliders(model, hf, ref);
+  const strands = [];
+  if (mode === 'rows') {
+    roots.forEach((r, i) => { const rr = rng(5000 + i * 3); strands.push({ pts: cornrowPath(r.p, hf, H, ref, rr), root: r, rnd: rr(), L: 0 }); });
+    return { strands, hf, ref };
+  }
+  // prowadnice: liny (twisty/dready) – mało i grube; zwykle – co ~16 korzeń
+  const ropeCount = H.rope === 'dreads' ? 130 : H.rope === 'twists' ? 260 : 0;
+  const every = ropeCount ? Math.max(4, Math.round(roots.length / ropeCount)) : 16;
+  const guides = roots.filter((_, i) => i % every === 0);
+  const bun = { c: ref.bun, r: 2.4 };
+  const gp = guides.map((g, i) => {
+    const rr = rng(1000 + i * 7);
+    if (mode === 'afro') return afroPath(g.p, hf, H, rr);
+    if (mode === 'bun') return bunPath2(g.p, hf, bun, H.top, rr, col);
+    const rest = march(g, rr, true).pts;
+    return simulate(rest, col, { seg: 0.7, grav: H.gravity, hold: H.hold, minH: 0.1 + H.volume * 0.25, pinLen: 0.8 + H.lift * 2 });
+  });
+  // siatka prowadnic
+  const cell = ropeCount ? 2.0 : 1.2, grid = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  guides.forEach((g, i) => { const k = key(...g.p); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const nearest = p => {
+    let best = 0, bd = 1e9; const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell), cz = Math.floor(p[2] / cell);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) {
+      const L = grid.get(`${cx + a},${cy + b},${cz + c}`); if (!L) continue;
+      for (const i of L) { const g = guides[i].p, d = (g[0] - p[0]) ** 2 + (g[1] - p[1]) ** 2 + (g[2] - p[2]) ** 2; if (d < bd) { bd = d; best = i; } }
+    }
+    return best;
+  };
+  const rope = H.rope ? { r: H.rope === 'dreads' ? 0.55 * H.ropeR : 0.32 * H.ropeR, twist: H.rope === 'dreads' ? 1.4 : 3.2, fuzz: H.rope === 'dreads' ? 0.5 : 0.15 } : null;
+  const q = [0, 0, 0];
+  roots.forEach((r, i) => {
+    const rr = rng(77777 + i * 11), gi = nearest(r.p), g = guides[gi];
+    const off = [r.p[0] - g.p[0], r.p[1] - g.p[1], r.p[2] - g.p[2]];
+    let pts = childFrom(gp[gi], off, H, rr, rope);
+    if (H.curl > 0.02 && !rope) pts = applyCurl(pts, H, rr, hf.c, rng(424242 + gi * 31));
+    // nie pod skórą i nie w uszach/szyi
+    const n = pts.length / 3;
+    for (let k = 1; k < n; k++) { q[0] = pts[3 * k]; q[1] = pts[3 * k + 1]; q[2] = pts[3 * k + 2]; col.push(q, 0.05); pts[3 * k] = q[0]; pts[3 * k + 1] = q[1]; pts[3 * k + 2] = q[2]; }
+    // wygładzenie po wypchnięciu (inaczej pojedyncze punkty przy uszach/barkach dawały pętle) + ponowne wypchnięcie z głowy
+    if (!rope && H.curl < 0.3) for (let it = 0; it < 3; it++) {
+      for (let k = 2; k < n - 1; k++) for (let j = 0; j < 3; j++) pts[3 * k + j] = pts[3 * k + j] * 0.5 + (pts[3 * k - 3 + j] + pts[3 * k + 3 + j]) * 0.25;
+      for (let k = 2; k < n; k++) { q[0] = pts[3 * k]; q[1] = pts[3 * k + 1]; q[2] = pts[3 * k + 2]; col.push(q, 0.05); pts[3 * k] = q[0]; pts[3 * k + 1] = q[1]; pts[3 * k + 2] = q[2]; }
+    }
+    strands.push({ pts, root: r, rnd: rr(), L: 0 });
+  });
+  return { strands, hf, ref };
+}
