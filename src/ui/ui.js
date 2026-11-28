@@ -18,7 +18,7 @@ const FOCUS = {
 
 const IRIS = {
   'Ciemnobrązowe': [0.07, 0.035, 0.018], 'Brązowe': [0.16, 0.08, 0.035], 'Piwne': [0.24, 0.16, 0.06],
-  'Zielone': [0.16, 0.24, 0.12], 'Szaroniebieskie': [0.3, 0.37, 0.4], 'Niebieskie': [0.2, 0.33, 0.52], 'Szare': [0.34, 0.36, 0.37],
+  'Zielone': [0.16, 0.24, 0.12], 'Szaroniebieskie': [0.3, 0.37, 0.4], 'Niebieskie': [0.2, 0.33, 0.52], 'Szare': [0.34, 0.36, 0.37], 'Ciemnoszaroniebieskie': [0.085, 0.105, 0.115],
 };
 
 const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}${unit ? ' ' + unit : ''}`;

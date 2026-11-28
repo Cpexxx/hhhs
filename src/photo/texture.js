@@ -23,7 +23,12 @@ export function frontCamera(model, det) {
   MPMAP.forEach(([v, r], mp) => { X.push([P[3 * v], P[3 * v + 1], P[3 * v + 2]]); T.push(det.pts[mp]); w.push(1 / (1 + (r / 0.22) ** 2)); });
   const { s, R, t } = similarity(X, T, w);
   const vd = [R[2][0], R[2][1], R[2][2]];   // kierunek do kamery w układzie modelu (R^T e_z)
-  return {
+  // lokalna korekta: reszty 468 punktów (zdjęcie − rzut modelu) rozprowadzone gaussowsko po wierzchołkach (σ ≈ 0,9 cm),
+  // tekstura trafia na właściwe rysy nawet gdy kształt różni się o kilka mm
+  const res = X.map((x, i) => { const q0 = s * (R[0][0] * x[0] + R[0][1] * x[1] + R[0][2] * x[2]) + t[0], q1 = s * (R[1][0] * x[0] + R[1][1] * x[1] + R[1][2] * x[2]) + t[1]; return [T[i][0] - q0, -(T[i][1] - q1), w[i]]; });
+  const N = model.ict.parts.headNeck[1] + 1, vcorr = new Float32Array(model.ict.N * 2), sg2 = 2 * 0.9 * 0.9;
+  for (let v = 0; v < N; v++) { let sx = 0, sy = 0, sw = 0.15; for (let i = 0; i < X.length; i++) { const d2 = (P[3 * v] - X[i][0]) ** 2 + (P[3 * v + 1] - X[i][1]) ** 2 + (P[3 * v + 2] - X[i][2]) ** 2; if (d2 > 9) continue; const g = Math.exp(-d2 / sg2) * res[i][2]; sx += g * res[i][0]; sy += g * res[i][1]; sw += g; } vcorr[2 * v] = sx / sw; vcorr[2 * v + 1] = sy / sw; }
+  return { vcorr,
     project(p, out) { const q0 = s * (R[0][0] * p[0] + R[0][1] * p[1] + R[0][2] * p[2]) + t[0], q1 = s * (R[1][0] * p[0] + R[1][1] * p[1] + R[1][2] * p[2]) + t[1], q2 = s * (R[2][0] * p[0] + R[2][1] * p[1] + R[2][2] * p[2]) + t[2]; out[0] = q0; out[1] = -q1; out[2] = q2 / s; return out; },
     vd, W: det.W, H: det.H,
   };
@@ -75,15 +80,15 @@ function skinMask(seg, imgW, imgH) {
 
 // --- główne wypalanie ---
 // views: [{ img, cam, weight }], opcje: size (kafel), target: [r,g,b] liniowe (kolor bazowy skóry), keepHue 0..1
-export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, target = [0.6, 0.42, 0.33], keepHue = 0.35, delight = 0.85, onProgress } = {}) {
+export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, target = [0.6, 0.42, 0.33], keepHue = 0.35, delight = 0.4, onProgress } = {}) {
   const ict = model.ict, P = model.P, Nn = model.Nrm, rm = ict.rmap, uv = ict.uv, S = ict.parts.headNeck[1] + 1;
   // trójkąty skóry (render-wierzchołki) z grup M_Face i M_BackHead
   const skinTri = []; ict.groups.forEach(g => { if (g.mat === 'M_Face' || g.mat === 'M_BackHead') for (let k = g.start; k < g.start + g.count; k++) skinTri.push(ict.index[k]); });
   const baseTri = Uint32Array.from(skinTri, r => rm[r]);
   // okolice szpary powiek: pomijamy (przesunięcie o 1–2 mm nanosiłoby białko oka i rzęsy na powiekę)
   const lidMask = new Float32Array(ict.N);
-  { const eyes = [ict.parts.eyeballL, ict.parts.eyeballR].map(([a, b]) => { let c = [0, 0, 0]; for (let v = a; v <= b; v++) for (let j = 0; j < 3; j++) c[j] += P[3 * v + j] / (b - a + 1); let r = 0; for (let v = a; v <= b; v++) r = Math.max(r, Math.hypot(P[3 * v] - c[0], P[3 * v + 1] - c[1], P[3 * v + 2] - c[2])); return { c, r }; });
-    for (let v = 0; v < S; v++) { let m = 1; for (const e of eyes) { const d = Math.hypot(P[3 * v] - e.c[0], P[3 * v + 1] - e.c[1], P[3 * v + 2] - e.c[2]) - e.r; m = Math.min(m, Math.min(1, Math.max(0, (d - 0.06) / 0.2))); } lidMask[v] = m; } }
+  { const eyes = [ict.parts.eyeballL, ict.parts.eyeballR].map(([a, b]) => { let c = [0, 0, 0]; for (let v = a; v <= b; v++) for (let j = 0; j < 3; j++) c[j] += P[3 * v + j] / (b - a + 1); const ds = []; for (let v = a; v <= b; v++) ds.push(Math.hypot(P[3 * v] - c[0], P[3 * v + 1] - c[1], P[3 * v + 2] - c[2])); ds.sort((x, y) => x - y); return { c, r: ds[Math.floor(ds.length * 0.5)] }; });   /* promień twardówki (mediana), nie wybrzuszenie rogówki */
+    for (let v = 0; v < S; v++) { let m = 1; for (const e of eyes) { const d = Math.hypot(P[3 * v] - e.c[0], P[3 * v + 1] - e.c[1], P[3 * v + 2] - e.c[2]) - e.r; m = Math.min(m, Math.min(1, Math.max(0, (d - 0.02) / 0.08))); /* tylko sam brzeg powieki (z korektą lokalną rzut jest dokładny) */ } lidMask[v] = m; } }
   // przygotowanie widoków
   const V = [];
   for (const vw of views) {
@@ -110,13 +115,15 @@ export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, tar
     ws.fill(0); if (area <= 0) return;
     const ff = Math.max(0, nx * fvd[0] + ny * fvd[1] + nz * fvd[2]);
     for (let vi = 0; vi < nV; vi++) {
-      const vw = V[vi], c = vw.cam, f = nx * c.vd[0] + ny * c.vd[1] + nz * c.vd[2]; if (f < 0.25) continue;
-      c.project(pos, q); const ix = q[0], iy = q[1]; if (ix < 1 || iy < 1 || ix >= c.W - 2 || iy >= c.H - 2) continue;
+      const vw = V[vi], c = vw.cam, f = nx * c.vd[0] + ny * c.vd[1] + nz * c.vd[2], fmin = vi === 0 ? 0.38 : 0.25; if (f < fmin) continue;
+      c.project(pos, q); let ix = q[0], iy = q[1];
+      if (c.vcorr) { const C = c.vcorr; ix += l0 * C[2 * b0] + l1 * C[2 * b1] + l2 * C[2 * b2]; iy += l0 * C[2 * b0 + 1] + l1 * C[2 * b1 + 1] + l2 * C[2 * b2 + 1]; }
+      if (ix < 1 || iy < 1 || ix >= c.W - 2 || iy >= c.H - 2) continue;
       const zb = vw.zb, zx = Math.floor(ix * zb.scale), zy = Math.floor(iy * zb.scale); if (q[2] < zb.Z[zy * zb.W + zx] - 0.25) continue;
       const m = vw.mask(ix, iy); if (m <= 0) continue;
       // profile tylko tam, gdzie przód widzi skórę pod ostrym kątem (policzek, żuchwa) – w środku twarzy przód jest dokładniejszy
-      const pref = vi === 0 ? 1 : Math.max(0, 1 - ff / 0.55) * Math.min(1, Math.max(0, (pos[2] - zEar) / 2.5)) * Math.min(1, Math.max(0, (pos[1] + 7) / 2));   // profil: tylko policzek przed uchem (dalej błąd wyrównania rośnie)
-      const w = vw.weight * Math.pow((f - 0.25) / 0.75, 2.5) * m * area * pref; if (w <= 1e-5) continue;
+      const pref = vi === 0 ? 1 : Math.max(0, 1 - ff / 0.55) * Math.min(1, Math.max(0, (pos[2] - zEar - 1.0) / 2.5)) * Math.min(1, Math.max(0, (pos[1] + 7) / 2));   // profil: tylko policzek przed uchem (dalej błąd wyrównania rośnie)
+      const w = vw.weight * Math.pow((f - fmin) / (1 - fmin), 2.5) * m * area * pref; if (w <= 1e-5) continue;
       const xi = Math.floor(ix), yi = Math.floor(iy), fx = ix - xi, fy = iy - yi, D = vw.id.d, W = vw.id.W;
       for (let j = 0; j < 3; j++) {
         const a = LUT[D[4 * (yi * W + xi) + j]], b = LUT[D[4 * (yi * W + xi + 1) + j]], cc = LUT[D[4 * ((yi + 1) * W + xi) + j]], d = LUT[D[4 * ((yi + 1) * W + xi + 1) + j]];
@@ -126,6 +133,7 @@ export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, tar
     }
   };
   const raster = (stepPx, fn) => {
+    const seen = new Uint8Array(TW * TH);   // teksel na wspólnej krawędzi trójkątów liczony raz (inaczej podwójna waga = siatka na teksturze)
     for (let k = 0; k < skinTri.length; k += 3) {
       const r0 = skinTri[k], r1 = skinTri[k + 1], r2 = skinTri[k + 2], b0 = rm[r0], b1 = rm[r1], b2 = rm[r2];
       const u0 = uv[2 * r0] * size, v0 = (1 - uv[2 * r0 + 1]) * size, u1 = uv[2 * r1] * size, v1 = (1 - uv[2 * r1 + 1]) * size, u2 = uv[2 * r2] * size, v2 = (1 - uv[2 * r2 + 1]) * size;
@@ -136,7 +144,8 @@ export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, tar
         const px = x + 0.5, py = y + 0.5;
         const l0 = ((v1 - v2) * (px - u2) + (u2 - u1) * (py - v2)) / den, l1 = ((v2 - v0) * (px - u2) + (u0 - u2) * (py - v2)) / den, l2 = 1 - l0 - l1;
         if (l0 < -0.02 || l1 < -0.02 || l2 < -0.02) continue;
-        fn(y * TW + x, b0, b1, b2, l0, l1, l2);
+        const oo = y * TW + x; if (seen[oo]) continue; seen[oo] = 1;
+        fn(oo, b0, b1, b2, l0, l1, l2);
       }
     }
   };
@@ -155,19 +164,23 @@ export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, tar
   // kolor średni (tylko teksele z pewnymi danymi)
   const col = new Float32Array(TW * TH * 3), cov = new Float32Array(TW * TH);
   let mean = [0, 0, 0], mn = 0;
-  for (let o = 0; o < TW * TH; o++) { const w = wsum[o]; if (w <= 1e-4) continue; for (let j = 0; j < 3; j++) col[3 * o + j] = acc[3 * o + j] / w; cov[o] = Math.min(1, w / 0.25); if (cov[o] > 0.5) { for (let j = 0; j < 3; j++) mean[j] += col[3 * o + j]; mn++; } }
+  for (let o = 0; o < TW * TH; o++) { const w = wsum[o]; if (w <= 1e-4) continue; for (let j = 0; j < 3; j++) col[3 * o + j] = acc[3 * o + j] / w; cov[o] = Math.min(1, w / 0.04); /* pełne krycie już przy umiarkowanym kącie widzenia */ if (cov[o] > 0.5) { for (let j = 0; j < 3; j++) mean[j] += col[3 * o + j]; mn++; } }
   mean = mean.map(x => x / Math.max(1, mn));
+  // wygładzenie mapy pokrycia (krawędzie trójkątów dawały siatkę linii w alfie)
+  for (let pass = 0; pass < 2; pass++) { const c2 = Float32Array.from(cov);
+    for (let y = 1; y < TH - 1; y++) for (let x = 1; x < TW - 1; x++) { const o = y * TW + x; if (!skin[o] || cov[o] <= 0) continue; let sm = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = o + dy * TW + dx; if (skin[q]) { sm += c2[q]; n++; } } cov[o] = sm / n; } }
   // usunięcie oświetlenia: jasność rozmyta (znormalizowany splot na siatce zmniejszonej 8×)
   const ds = 8, LW = Math.ceil(TW / ds), LH = Math.ceil(TH / ds), Ls = new Float32Array(LW * LH), Lw = new Float32Array(LW * LH);
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const o = y * TW + x; if (cov[o] <= 0) continue; const l = 0.2126 * col[3 * o] + 0.7152 * col[3 * o + 1] + 0.0722 * col[3 * o + 2]; const k = Math.floor(y / ds) * LW + Math.floor(x / ds); Ls[k] += l * cov[o]; Lw[k] += cov[o]; }
-  const blur = (A) => { const B = new Float32Array(A.length), r = Math.round(size / ds / 14); for (let pass = 0; pass < 3; pass++) {
+  const blur = (A, r = Math.round(size / ds / 9)) => { const B = new Float32Array(A.length); for (let pass = 0; pass < 3; pass++) {
       for (let y = 0; y < LH; y++) { let s = 0; for (let x = -r; x < LW + r; x++) { if (x + r < LW && x + r >= 0) s += A[y * LW + x + r]; if (x - r - 1 >= 0 && x - r - 1 < LW) s -= A[y * LW + x - r - 1]; if (x >= 0 && x < LW) B[y * LW + x] = s; } }
       for (let x = 0; x < LW; x++) { let s = 0; for (let y = -r; y < LH + r; y++) { if (y + r < LH && y + r >= 0) s += B[(y + r) * LW + x]; if (y - r - 1 >= 0 && y - r - 1 < LH) s -= B[(y - r - 1) * LW + x]; if (y >= 0 && y < LH) A[y * LW + x] = s; } } } return A; };
   // zmiękczenie brzegu obszaru ze zdjęcia: rozmyty udział pokrycia wśród tekseli skóry
   const Cs = new Float32Array(LW * LH), Ks = new Float32Array(LW * LH);
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const o = y * TW + x; if (!skin[o]) continue; const k = Math.floor(y / ds) * LW + Math.floor(x / ds); Cs[k] += cov[o]; Ks[k] += 1; }
-  blur(Ls); blur(Lw); blur(Cs); blur(Ks);
-  const featherAt = (x, y) => { const k = Math.min(LH - 1, Math.floor(y / ds)) * LW + Math.min(LW - 1, Math.floor(x / ds)); const c = Ks[k] > 1e-6 ? Cs[k] / Ks[k] : 0; const t = Math.min(1, Math.max(0, (c - 0.35) / 0.5)); return t * t * (3 - 2 * t); };
+  blur(Ls); blur(Lw); blur(Cs, 5); blur(Ks, 5);
+  const featherAt = (x, y) => { const k = Math.min(LH - 1, Math.floor(y / ds)) * LW + Math.min(LW - 1, Math.floor(x / ds)); const c = Ks[k] > 1e-6 ? Cs[k] / Ks[k] : 0; const t = Math.min(1, Math.max(0, (c - 0.3) / 0.6)); return t * t * (3 - 2 * t); };
   const meanL = 0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2];
   const lowL = (x, y) => { const fx = Math.min(LW - 1.001, Math.max(0, x / ds - 0.5)), fy = Math.min(LH - 1.001, Math.max(0, y / ds - 0.5)), xi = Math.floor(fx), yi = Math.floor(fy), ax = fx - xi, ay = fy - yi;
     const g = (i, j) => Lw[j * LW + i] > 1e-6 ? Ls[j * LW + i] / Lw[j * LW + i] : meanL;
@@ -176,18 +189,47 @@ export async function bakeTexture(model, views, { foreCm = 1.0, size = 1536, tar
   const pre = new Float32Array(TW * TH * 3); let m2 = [0, 0, 0], n2 = 0;
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const o = y * TW + x; if (cov[o] <= 0) continue;
     const k = Math.pow(meanL / Math.max(1e-4, lowL(x, y)), delight); for (let j = 0; j < 3; j++) pre[3 * o + j] = col[3 * o + j] * k;
+    // odblaski ze zdjęcia (tłusta skóra, lampa): miękkie ściśnięcie jasności powyżej lokalnej średniej (połysk dodaje shader)
+    { const l = 0.2126 * pre[3 * o] + 0.7152 * pre[3 * o + 1] + 0.0722 * pre[3 * o + 2], ref = meanL * Math.pow(meanL / Math.max(1e-4, lowL(x, y)), delight - 1) * lowL(x, y) / meanL * 1.15;
+      if (l > ref) { const nl = ref + (l - ref) * 0.35, f = nl / l; for (let j = 0; j < 3; j++) pre[3 * o + j] *= f; } }
     if (cov[o] > 0.5) { for (let j = 0; j < 3; j++) m2[j] += pre[3 * o + j]; n2++; } }
   m2 = m2.map(v => v / Math.max(1, n2));
   const tg = target[1] / Math.max(1e-5, m2[1]);
   const gain = [0, 1, 2].map(j => (target[j] / Math.max(1e-5, m2[j])) * (1 - keepHue) + tg * keepHue);
+  // push-pull: małe dziury wewnątrz obszaru ze zdjęcia (szpara powiek, nozdrza, kąciki) wypełnione kolorem z otoczenia,
+  // zamiast płaskim kolorem średnim (dawało jasną obwódkę wokół oczu); duże obszary bez danych zostają przezroczyste
+  const lv = [{ W: TW, H: TH, c: new Float32Array(TW * TH * 3), w: new Float32Array(TW * TH) }];
+  for (let o = 0; o < TW * TH; o++) { const w = cov[o] > 0.3 ? cov[o] : 0; lv[0].w[o] = w; for (let j = 0; j < 3; j++) lv[0].c[3 * o + j] = pre[3 * o + j] * w; }
+  while (lv.length < 8) { const A = lv[lv.length - 1], W = Math.ceil(A.W / 2), H = Math.ceil(A.H / 2), B = { W, H, c: new Float32Array(W * H * 3), w: new Float32Array(W * H) };
+    for (let y = 0; y < A.H; y++) for (let x = 0; x < A.W; x++) { const a = y * A.W + x, b = (y >> 1) * W + (x >> 1); B.w[b] += A.w[a]; for (let j = 0; j < 3; j++) B.c[3 * b + j] += A.c[3 * a + j]; }
+    lv.push(B); }
+  // pull: od najgrubszego poziomu, wypełnienie z dwuliniowym powiększeniem rodzica (gładko, bez bloków)
+  const Lm = lv.length - 1, F = lv.map(A => new Float32Array(A.W * A.H * 3));
+  { const A = lv[Lm]; let g = [0, 0, 0], gw = 0; for (let i = 0; i < A.W * A.H; i++) { gw += A.w[i]; for (let j = 0; j < 3; j++) g[j] += A.c[3 * i + j]; } g = g.map(v => v / Math.max(1e-6, gw));
+    for (let i = 0; i < A.W * A.H; i++) for (let j = 0; j < 3; j++) F[Lm][3 * i + j] = A.w[i] > 1e-6 ? A.c[3 * i + j] / A.w[i] : g[j]; }
+  for (let L = Lm - 1; L >= 0; L--) { const A = lv[L], P = lv[L + 1], FP = F[L + 1], FL = F[L], thr = (1 << L) * 0.6;
+    for (let y = 0; y < A.H; y++) for (let x = 0; x < A.W; x++) {
+      const fx = Math.min(P.W - 1.001, Math.max(0, (x + 0.5) / 2 - 0.5)), fy = Math.min(P.H - 1.001, Math.max(0, (y + 0.5) / 2 - 0.5)), xi = Math.floor(fx), yi = Math.floor(fy), ax = fx - xi, ay = fy - yi;
+      const i = y * A.W + x, al = Math.min(1, A.w[i] / thr);
+      for (let j = 0; j < 3; j++) {
+        const pv = (FP[3 * (yi * P.W + xi) + j] * (1 - ax) + FP[3 * (yi * P.W + xi + 1) + j] * ax) * (1 - ay) + (FP[3 * ((yi + 1) * P.W + xi) + j] * (1 - ax) + FP[3 * ((yi + 1) * P.W + xi + 1) + j] * ax) * ay;
+        FL[3 * i + j] = A.w[i] > 1e-6 ? (A.c[3 * i + j] / A.w[i]) * al + pv * (1 - al) : pv;
+      } } }
+  // zasięg wypełnienia: gęstość danych w skali ~16 tekseli (dwuliniowo), małe dziury -> pełne krycie
+  const ppCol = F[0], ppA = new Float32Array(TW * TH), A4 = lv[4];
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const o = y * TW + x; if (!skin[o] || cov[o] > 0.3) continue;
+    const fx = Math.min(A4.W - 1.001, Math.max(0, (x + 0.5) / 16 - 0.5)), fy = Math.min(A4.H - 1.001, Math.max(0, (y + 0.5) / 16 - 0.5)), xi = Math.floor(fx), yi = Math.floor(fy), ax = fx - xi, ay = fy - yi;
+    const d = ((A4.w[yi * A4.W + xi] * (1 - ax) + A4.w[yi * A4.W + xi + 1] * ax) * (1 - ay) + (A4.w[(yi + 1) * A4.W + xi] * (1 - ax) + A4.w[(yi + 1) * A4.W + xi + 1] * ax) * ay) / 256;
+    const t = Math.min(1, Math.max(0, (d - 0.05) / 0.25)); ppA[o] = t * t * (3 - 2 * t); }
   // dane bez premnożenia alfy (DataTexture; wiersz 0 = dół tekstury)
   const data = new Uint8Array(TW * TH * 4), fin = [0, 0, 0, 0];
   const out = document.createElement('canvas'); out.width = TW; out.height = TH;
   const g2 = out.getContext('2d'), im = g2.createImageData(TW, TH), D = im.data;
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
-    const o = y * TW + x, a = cov[o] > 0 ? Math.min(cov[o], 1) * featherAt(x, y) : 0;
+    const o = y * TW + x, ca = cov[o] > 0 ? Math.min(cov[o], 1) : 0, pa = ppA[o], a = Math.max(ca, pa) * featherAt(x, y);
     let r = target[0], gg = target[1], b = target[2];
-    if (cov[o] > 0) { r = pre[3 * o] * gain[0]; gg = pre[3 * o + 1] * gain[1]; b = pre[3 * o + 2] * gain[2]; }
+    if (ca > 0 || pa > 0) { const t = ca >= pa ? 1 : ca / Math.max(1e-4, pa);
+      for (let j = 0; j < 3; j++) { const v = ((cov[o] > 0 ? pre[3 * o + j] : ppCol[3 * o + j]) * t + ppCol[3 * o + j] * (1 - t)) * gain[j]; if (j === 0) r = v; else if (j === 1) gg = v; else b = v; } }
     if (a > 0.6) { fin[0] += r; fin[1] += gg; fin[2] += b; fin[3]++; }
     const R = toS(r), G = toS(gg), B = toS(b), A = Math.round(255 * a), od = ((TH - 1 - y) * TW + x) * 4;
     data[od] = R; data[od + 1] = G; data[od + 2] = B; data[od + 3] = A;
