@@ -2,7 +2,8 @@
 import { CATEGORIES } from '../head/controls.js';
 import { irisTexture } from '../render/eyes.js';
 import { BROW_COLORS, BROW_DEFAULT } from '../render/brows.js';
-import { SKIN_TONES, SKIN_DEFAULT } from '../render/skincolor.js';
+import { SKIN_DEFAULT } from '../render/skincolor.js';
+import { TONE_PRESETS, toneColor } from '../render/skin.js';
 
 const FOCUS = {
   genetics: [[0, 1.5, 2], 98, 0.35, 0.08], skull: [[0, 2.5, 0], 95, 1.0, 0.22], forehead: [[0, 5.5, 8], 58, 0.45, 0.12],
@@ -21,8 +22,8 @@ const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toF
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 export class UI {
-  constructor({ root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames }) {
-    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames });
+  constructor({ root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU }) {
+    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU });
     this.state = { age: 25, iris: 'Brązowe', light: 'studio', sigma: 0.8, brow: { ...BROW_DEFAULT }, skin: { ...SKIN_DEFAULT } };
     this.model.set('masc', 1);
     this.undo = []; this.redo = [];
@@ -55,13 +56,21 @@ export class UI {
   code() { return 'HHHS1.' + btoa(unescape(encodeURIComponent(this.snapshot()))); }
   fromCode(c) { const t = c.trim().replace(/^HHHS1\./, ''); this.restore(decodeURIComponent(escape(atob(t)))); this.pushUndo(); }
 
-  applyAge() {
+  applyAge(full = true) {
     const a = this.state.age, f = Math.max(0, (a - 25) / 55);
+    if (this.skinU) { this.skinU.uAge.value = Math.min(1, Math.max(0, (a - 22) / 56)); this.skinU.uAgeSpots.value = Math.max(0, (a - 48) / 30) * (this.state.skin.ageSpots ?? 1); }
+    if (!full) return;
     this.model.set('age_geo', Math.pow(f, 1.25) * (a > 25 ? 1 : 0));
     if (a < 25) this.model.set('age_geo', 0);
   }
   applyBrows() { this.brows.generate(this.state.brow); this.skin.setBrowRoots(this.brows.rootsN); this.skin.apply(this.state.skin); }
-  applySkin() { this.skin.apply(this.state.skin); }
+  applySkin() {
+    const K = this.state.skin, U = this.skinU; this.skin.apply(K);
+    U.uPore.value = K.pores; U.uMicro.value = K.pores; U.uWrinkle.value = K.wrinkles; U.uSSS.value = K.sss;
+    U.uFreckle.value = K.freckles; U.uCapil.value = K.capil; U.uEven.value = K.mottle;
+    this.skin.moles(Math.round(K.moles), K.moleSeed);
+    this.applyAge(false);
+  }
   swatches(p, entries, cur, onPick, css) {
     const wrap = el('div', 'swatches');
     for (const [n, c] of entries) {
@@ -198,13 +207,23 @@ export class UI {
 
   buildSkin(p) {
     const K = this.state.skin, set = (k, v) => { K[k] = v; this.applySkin(); };
-    p.appendChild(el('p', 'note', 'Kolor i rozkład barw skóry. Realistyczny shader (podpowierzchniowe rozpraszanie, pory, zmarszczki) – etap 3.'));
+    p.appendChild(el('p', 'note', 'Kolor liczony z melaniny i podtonu. Detal skóry (pory, zmarszczki, przeświecanie) liczy shader w czasie rzeczywistym.'));
     p.appendChild(el('h3', null, 'Odcień skóry'));
-    this.swatches(p, Object.entries(SKIN_TONES), () => K.tone, n => set('tone', n), c => c);
+    this.swatches(p, Object.entries(TONE_PRESETS), () => K.tone, n => { K.tone = n; [K.melanin, K.undertone] = TONE_PRESETS[n]; this.applySkin(); this.select('skin'); },
+      ([m, u]) => '#' + toneColor(m, u).getHexString());
+    const S = (label, k, min, max, zero, hint, f) => this.addSlider(p, { label, min, max, hint }, { get: () => K[k], set: v => set(k, v), step: (max - min) / 200, fmt: f || (v => Math.round(v * 100) + '%'), zero, noHL: true });
+    S('Melanina (jasna ↔ ciemna)', 'melanin', 0, 1, 0.14, 'Ilość barwnika: od skóry bardzo jasnej do bardzo ciemnej');
+    S('Podton (różowy ↔ oliwkowy)', 'undertone', -1, 1, 0, '', v => (v > 0 ? '+' : '') + v.toFixed(2));
     p.appendChild(el('h3', null, 'Barwa regionów'));
-    const S = (label, k, min, max, hint) => this.addSlider(p, { label, min, max, hint }, { get: () => K[k], set: v => set(k, v), step: 0.02, fmt: v => Math.round(v * 100) + '%', zero: 1, noHL: true });
-    S('Kolor ust', 'lips', 0, 1.4, 'Nasycenie czerwieni warg'); S('Cienie pod oczami', 'eyes', 0, 2, 'Worki, dolina łez, powieki');
-    S('Zaczerwienienie (policzki, nos, uszy)', 'redness', 0, 2); S('Nierówności kolorytu', 'mottle', 0, 2.5);
+    S('Kolor ust', 'lips', 0, 1.4, 1, 'Nasycenie czerwieni warg'); S('Cienie pod oczami', 'eyes', 0, 2, 1, 'Worki, dolina łez, powieki');
+    S('Zaczerwienienie (policzki, nos, uszy)', 'redness', 0, 2, 1); S('Naczynka', 'capil', 0, 2, 1); S('Nierówny koloryt', 'mottle', 0, 2.5, 1);
+    p.appendChild(el('h3', null, 'Struktura'));
+    S('Pory i mikrostruktura', 'pores', 0, 2, 1); S('Zmarszczki (siła przy danym wieku)', 'wrinkles', 0, 2, 1, 'Wiek ustawisz w zakładce Tkanki i wiek');
+    S('Przeświecanie (rozpraszanie podpowierzchniowe)', 'sss', 0, 2, 1, 'Miękkie, czerwonawe przejście w cień i prześwit uszu pod światło');
+    p.appendChild(el('h3', null, 'Znamiona'));
+    S('Piegi', 'freckles', 0, 1.5, 0);
+    S('Pieprzyki', 'moles', 0, 8, 0, '', v => String(Math.round(v)));
+    S('Rozmieszczenie pieprzyków', 'moleSeed', 1, 50, 7, '', v => '#' + Math.round(v));
   }
 
   buildAge(p) {

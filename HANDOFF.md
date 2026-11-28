@@ -23,6 +23,11 @@ src/render/brows.js         brwi z włosków (wstążki), generowane na neutraln
                             (przesunięcie styczne + wysokość wzdłuż normalnej); parametry kształtu i kolor
 src/render/skincolor.js     odcień skóry (preset) × mnożnik regionalny per wierzchołek: czerwień warg (geodezja od szpary
                             ust, profil z konturu warg), cienie pod oczami, powieki, rumień, ucho, cień pod brwiami, plamki
+src/render/skin.js          ★ SKÓRA: maski regionów (atrybuty pos0/sk/wr/wr2), shader: pory (Worley), mikrostruktura,
+                            zmarszczki wieku, bump geometryczny (dFdx na pozycji widoku), SSS (normalne per kanał + owinięcie),
+                            prześwit uszu, albedo (plamki, naczynka, piegi, pieprzyki, plamy starcze), chropowatość; toneColor
+src/render/cavity.js        okluzja z wklęsłości siatki (2 skale) na wierzchołkach, co aktualizację; extra = nozdrza
+src/render/studio.js        środowisko PMREM: ciemne studio + softboxy (presety światła)
 src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
 electron/main.cjs           okno + protokół app:// (fetch nie działa na file://)
@@ -54,6 +59,10 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- Pierwsza klatka po starcie bywa bez mapy otoczenia (PMREM) – w QA czekaj chwilę albo rób 2 klatki.
+- GTAO (EffectComposer) próbowane w rundzie 3: spłaszczało obraz i dawało bezużyteczny bufor AO w tej scenie (cm) –
+  zastąpione okluzją z wklęsłości (cavity.js). Nie wracać bez powodu.
+- Cienie: normalBias 0.18 (cm) – mniejsze dawało kropkowany „acne" w cieniu.
 - Geodezja liczy w float64 (przy float32 zaokrąglenie gubiło wierzchołki – do rundy 2 pola upper/lower i ucha były ucięte).
 - Rzęsy i inne cienkie pasy oglądane pod kątem: bez połysku (Lambert), inaczej Fresnel je bieli. Alfa: alphaToCoverage.
 - Brwi aktualizuje `model.onUpdate` – nie wywołuj przeliczeń zależnych od siatki tylko z pętli klatek.
@@ -64,5 +73,6 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 3 (2026-11-28): realistyczna skóra (shader), studio PMREM, okluzja z wklęsłości, melanina/podton, znamiona.
 - Runda 2 (2026-11-28): brwi (włoski), naprawione rzęsy, kolor skóry i regionów, zakładka Skóra, nazwy cech PCA, błąd geodezji.
 - Runda 1 (2026-11-28): plan, wybór ICT-FaceKit, etap 1 i większość 2. Zrzuty QA w `.qa/` (nie w repo).

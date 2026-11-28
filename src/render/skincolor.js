@@ -3,12 +3,11 @@
 import * as THREE from 'three';
 import { geodesic } from '../mesh/topology.js';
 import { bell } from '../head/fields.js';
+import { toneColor, TONE_PRESETS } from './skin.js';
 
-export const SKIN_TONES = {
-  'Bardzo jasna': '#f0d0bd', 'Jasna': '#e2b69c', 'Jasna oliwkowa': '#d4a684', 'Średnia': '#c38c69',
-  'Oliwkowa': '#ad7a53', 'Śniada': '#93603f', 'Ciemna': '#6c432b', 'Bardzo ciemna': '#47291b',
-};
-export const SKIN_DEFAULT = { tone: 'Jasna', redness: 1, lips: 1, eyes: 1, mottle: 1 };
+export const SKIN_TONES = Object.fromEntries(Object.entries(TONE_PRESETS).map(([n, [m, u]]) => [n, '#' + toneColor(m, u).getHexString()]));
+export const SKIN_DEFAULT = { tone: 'Jasna', melanin: 0.14, undertone: 0, redness: 1, lips: 1, eyes: 1, mottle: 1,
+  pores: 1, wrinkles: 1, sss: 1, freckles: 0, moles: 0, capil: 1, even: 1, moleSeed: 7 };
 
 export class SkinColor {
   constructor(model, rig, mats) {
@@ -54,7 +53,19 @@ export class SkinColor {
       ear: F.max(F.ear(), F.ear()),
       chin: F.ell([0, -6.4, 10.8], [1.6, 1.0, 1.2]),
       brow: new Float32Array(S),
+      nostril: new Float32Array(S),
     };
+    // wnętrze nozdrzy: pod skrzydełkami, normalna skierowana w dół/do środka
+    { const Nn = model.Nrm, nf = this.fields.nostril;
+      for (let i = 0; i <= ict.parts.face[1]; i++) {
+        const x = Math.abs(P[3 * i]), y = P[3 * i + 1], z = P[3 * i + 2];
+        if (x > 1.7 || y > 0.2 || y < -1.4 || z < 9.6 || z > 12.2) continue;
+        const ny = Nn[3 * i + 1], nx = Nn[3 * i] * Math.sign(P[3 * i] || 1);
+        const inward = Math.max(-ny, -nx * 0.8, 0);
+        nf[i] = Math.min(1, Math.max(0, (inward - 0.35) / 0.4)) * (y < -0.2 ? 1 : 0.6);
+      }
+      lap(nf, 1);
+    }
     // plamkowanie: szum o niskiej częstotliwości w 3D (stały)
     this.noise = new Float32Array(S);
     for (let i = 0; i < S; i++) {
@@ -80,7 +91,7 @@ export class SkinColor {
   apply(params = this.params) {
     Object.assign(this.params, params);
     const p = this.params, f = this.fields, ict = this.model.ict;
-    this.mats.skin.color.set(SKIN_TONES[p.tone] || SKIN_TONES['Jasna']);
+    this.mats.skin.color.copy(toneColor(p.melanin, p.undertone));
     const tint = new Float32Array(this.S * 3);
     const mul = (i, w, c) => { if (w <= 0) return; for (let j = 0; j < 3; j++) tint[3 * i + j] *= 1 + (c[j] - 1) * w; };
     for (let i = 0; i < this.S; i++) {
@@ -95,6 +106,7 @@ export class SkinColor {
       mul(i, f.lid[i] * 0.55 * p.eyes, [0.88, 0.78, 0.78]);
       mul(i, f.canthus[i] * 0.8, [1.0, 0.72, 0.72]);
       mul(i, f.brow[i] * 0.35, [0.85, 0.82, 0.8]);
+      mul(i, f.nostril[i], [0.4, 0.26, 0.24]);
       mul(i, f.roll[i] * 0.5, [1.05, 1.04, 1.03]);
       mul(i, f.lip[i] * Math.min(1.4, p.lips), [0.8, 0.47, 0.5]);
       mul(i, f.lipIn[i] * 0.45 * p.lips, [0.82, 0.64, 0.68]);

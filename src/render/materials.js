@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { makeEyeMaterials } from './eyes.js';
 
 export function makeMaterials(ict) {
+  // skóra: główny płat odbicia (rough ~0.5) + drugi, ostrzejszy (clearcoat, modulowany strefą T i ustami w shaderze),
+  // delikatny meszek (sheen). Detal i SSS: render/skin.js
   const skin = new THREE.MeshPhysicalMaterial({
-    color: 0xc99a7e, roughness: 0.52, metalness: 0,
-    sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd6c4),
-    specularIntensity: 0.45,
+    color: 0xc99a7e, roughness: 0.5, metalness: 0, specularIntensity: 0.5,
+    clearcoat: 0.2, clearcoatRoughness: 0.34,
+    sheen: 0.12, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffe0d0),
   });
   const inner = new THREE.MeshStandardMaterial({ color: 0x2a0e0b, roughness: 0.7 });
   // wnętrze ust jest w cieniu (brak AO) – ciemniejsze zęby, inaczej świecą w szczelinie warg

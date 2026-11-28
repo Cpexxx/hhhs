@@ -29,12 +29,15 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [x] Cechy PCA nazwane automatycznie z pomiarów (np. „Wargi: cienkie ↔ pełne”), podpowiedź z cechami pobocznymi.
 
 ## Etap 3. Skóra i oczy (HD)
-- [ ] Shader skóry: SSS (pre-integrated / screen-space), dwa płaty odbicia, mikronormalne porów (4K, regionalne).
-- [ ] Albedo z melaniny/hemoglobiny (Fitzpatrick I–VI + odcień), mapy regionów (nos, policzki, cień zarostu off).
-- [ ] Zmarszczki wieku (mapy normalnych sterowane wiekiem), piegi, pieprzyki, blizny.
+- [x] Shader skóry (runda 3): imitacja SSS (normalne per kanał, owinięcie, prześwit uszu), dwa płaty odbicia, pory i
+      mikrostruktura proceduralnie w 3D (bez tekstur i szwów), chropowatość regionów.
+- [x] Kolor z melaniny i podtonu (8 presetów), regiony, naczynka, nierówny koloryt.
+- [x] Zmarszczki wieku (czoło, lwia, kurze łapki, pod oczami, szyja, nad wargą), piegi, pieprzyki, plamy starcze.
+- [ ] Blizny, trądzik/przebarwienia (opcjonalnie).
 - [x] Brwi jako włosy (runda 2; do etapu 4: wspólny shader z fryzurami).
 - [ ] Oczy: refrakcja rogówki, głębia tęczówki, wilgoć, lepsze rzęsy (pasma).
-- [ ] Postprocessing: TAA, SSAO, presety światła/HDRI.
+- [x] Presety światła: studio PMREM z softboxami (runda 3), okluzja z wklęsłości zamiast SSAO.
+- [ ] TAA / ostrzejsza okluzja kontaktowa (opcjonalnie, jeśli będzie potrzeba).
 
 ## Etap 4. Fryzury cz. 1
 - [ ] Skalp: krzywa linii włosów, Norwood 1–7, cypel wdowi, zakola, baczki, mapa gęstości, przerzedzenie korony.

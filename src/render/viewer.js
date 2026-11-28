@@ -1,13 +1,14 @@
 // Scena, kamera „jak w kreatorze postaci", światło studyjne.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { studioScene } from './studio.js';
+
 
 export const LIGHTS = {
-  studio: { key: [1.0, 3.2], fill: 0.55, rim: 1.4, env: 0.55, keyColor: 0xfff1e6, rimColor: 0xdfe8ff },
-  soft: { key: [0.6, 2.2], fill: 0.9, rim: 0.7, env: 0.8, keyColor: 0xffffff, rimColor: 0xffffff },
-  dramatic: { key: [1.6, 4.2], fill: 0.12, rim: 2.2, env: 0.25, keyColor: 0xffe2c8, rimColor: 0xbfd4ff },
-  daylight: { key: [0.4, 2.6], fill: 0.7, rim: 0.9, env: 0.9, keyColor: 0xfff8f0, rimColor: 0xffffff },
+  studio: { key: [0.75, 2.6], fill: 0.12, rim: 1.0, env: 0.9, keyColor: 0xfff1e6, rimColor: 0xdfe8ff },
+  soft: { key: [0.6, 1.6], fill: 0.3, rim: 0.5, env: 1.0, keyColor: 0xffffff, rimColor: 0xffffff },
+  dramatic: { key: [1.3, 3.6], fill: 0.0, rim: 1.8, env: 0.7, keyColor: 0xffe2c8, rimColor: 0xbfd4ff },
+  daylight: { key: [0.4, 2.2], fill: 0.2, rim: 0.6, env: 1.0, keyColor: 0xfff8f0, rimColor: 0xffffff },
 };
 
 export class Viewer {
@@ -22,9 +23,8 @@ export class Viewer {
 
     const s = this.scene = new THREE.Scene();
     s.background = new THREE.Color(0x0d0f12);
-    const pm = new THREE.PMREMGenerator(r);
-    s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    s.environmentIntensity = 0.55;
+    this.pmrem = new THREE.PMREMGenerator(r);
+    this.envs = {};
 
     // jednostki: cm. Głowa ok. 25 cm.
     const c = this.camera = new THREE.PerspectiveCamera(24, 1, 1, 2000);
@@ -40,7 +40,7 @@ export class Viewer {
     key.position.set(45, 55, 70); key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 10, far: 250 });
-    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.04; key.shadow.radius = 4;
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.18; key.shadow.radius = 4;
     const fill = this.fill = new THREE.DirectionalLight(0xe8eeff, 0.55); fill.position.set(-70, 10, 45);
     const rim = this.rim = new THREE.DirectionalLight(0xdfe8ff, 1.4); rim.position.set(-30, 40, -80);
     const rim2 = this.rim2 = new THREE.DirectionalLight(0xffeedd, 0.8); rim2.position.set(50, 20, -60);
@@ -70,6 +70,8 @@ export class Viewer {
     const a = L.key[0]; this.key.position.set(70 * Math.sin(a), 55, 70 * Math.cos(a));
     this.fill.intensity = L.fill; this.rim.intensity = L.rim; this.rim.color.set(L.rimColor);
     this.rim2.intensity = L.rim * 0.55;
+    if (!this.envs[name]) this.envs[name] = this.pmrem.fromScene(studioScene(name), 0.02).texture;
+    this.scene.environment = this.envs[name];
     this.scene.environmentIntensity = L.env;
   }
 

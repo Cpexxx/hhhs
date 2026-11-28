@@ -242,7 +242,7 @@ export function controlDefs(F, L, E) {
     { w: F.ell([4.0, 5.9, 9.4], [1.6, 0.8, 1.5], { sym: true }), fn: T(0, -3 * MM, 0) },                       // opadanie brwi (bocznie)
     { w: F.ell([C[0] + 0.3, C[1] + 0.7, C[2] + 1.0], [1.6, 0.45, 1.0], { sym: true }), fn: T(0, -1.6 * MM, 0.4 * MM) }, // nawis powieki
     { w: F.ell([C[0] - 0.6, C[1] - 1.35, C[2] + 0.8], [1.1, 0.4, 0.6], { sym: true }), fn: T(0, 0, -1.6 * MM) },  // dolina łez
-    { w: F.ell([C[0], C[1] - 1.05, C[2] + 0.7], [1.3, 0.4, 0.7], { sym: true }), fn: T(0, -0.3 * MM, 1.4 * MM) }, // worki
+    { w: F.ell([C[0], C[1] - 1.1, C[2] + 0.7], [1.6, 0.6, 0.9], { sym: true }), fn: T(0, -0.3 * MM, 0.8 * MM) }, // worki
     { w: F.ell([3.8, 0.8, 9.5], [1.6, 1.3, 1.4], { sym: true }), fn: T(0, -4 * MM, -1.2 * MM) },                  // opadanie poduszki jarzmowej
     { w: F.ell([3.0, -1.6, 10.2], [0.8, 1.5, 0.9], { sym: true }), fn: T(0, -0.8 * MM, 1.4 * MM) },               // wał nosowo-wargowy
     { w: F.ell([4.3, -6.0, 7.6], [1.5, 1.3, 1.5], { sym: true }), fn: LAT(1.2 * MM, -3.5 * MM, 0.8 * MM) },       // chomiki
