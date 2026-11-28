@@ -43,6 +43,9 @@ src/hair/long.js            długie/kręcone: kolidery (głowa z HeadField, uszy
                             pętle -> powrót do spoczynku), applyCurl (helisa wspólna dla kosmyka), childFrom (kosmyki/liny),
                             afroPath, bunPath2 (kok), cornrowPath (rzędy jak równoleżniki wokół osi x)
 src/hair/hair.js            HairSystem: parametry, presety (HAIR_STYLES), generowanie z opóźnieniem, skóra głowy (scalp)
+src/photo/fit.js            ZE ZDJĘCIA: MediaPipe Face Landmarker (lokalnie: public/mediapipe), tabela mpmap.json
+                            (468 punktów -> wierzchołek ICT + rms), Procrustes (skala ustalona) + ważone LSQ z ridge na
+                            PCA (K=50) i kontrolkach FIT_CATS, mimika ze zdjęcia odejmowana (ARKit), skinFromPhoto
 src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
 electron/main.cjs           okno + protokół app:// (fetch nie działa na file://)
@@ -74,6 +77,12 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- viewer.converge() musi wyzerować akumulację przy zmianie kamery – inaczej toDataURL zwracał POPRZEDNI kadr
+  (przez to pierwsza kalibracja MediaPipe miała błąd 3 cm zamiast 2 mm).
+- Dopasowanie ze zdjęcia: MediaPipe silnie uśrednia rysy (różnica punktów między różnymi twarzami ~2,5 mm),
+  głębia praktycznie nieobserwowalna – test tools/qa/test_fit_photo.mjs: poprawa widoku z przodu, 3D ≈ bez poprawy.
+  Lepsza droga: sieć regresji 3DMM (np. MICA/DECA przez onnxruntime-web) + przeniesienie FLAME -> ICT.
+- Electron: wasm MediaPipe ładowany przez app:// – nie testowane w chmurze (sprawdzić MIME application/wasm).
 - Cienie rzuca osobna siatka `caster` (tylko skóra/zęby) – przezroczyste warstwy oka rzucały cień kształtu szpary na policzek.
 - QA: shot.mjs ustawia accMax = window.__conv (domyślnie 8) i czeka na zbieżność; zrzut może trwać kilkadziesiąt s.
 - Porównanie kamery w akumulacji w Float64 (Float32 ≠ float64 → reset co klatkę).
@@ -97,6 +106,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 8 (2026-11-28): dopasowanie ze zdjęcia (MediaPipe, kalibracja 468 punktów, kolor skóry), naprawa converge().
 - Runda 7 (2026-11-28): 29 fryzur z trendów 2025/26 (55 presetów razem), burst/drop/blurry fade, faux hawk, high-top.
 - Runda 6 (2026-11-28): jakość – akumulacja progresywna, cień włosów, realistyczne oczy (refrakcja, tęczówka, refleksy, źrenica).
 - Runda 5 (2026-11-28): długie (fizyka), skręt 1–4C, afro, twisty, dready, kok, cornrows, mullet, curtains, flow.

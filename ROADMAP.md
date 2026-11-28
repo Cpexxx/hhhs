@@ -57,7 +57,8 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 ## Etap 5. Fryzury cz. 2 + zdjęcie
 - [x] Dłuższe (runda 5): curtains, flow, długie proste/falowane, man bun, mullet; skręt 1–4C, afro (+ z fadem), twisty, dready, cornrows.
 - [ ] 360 waves, warkocze luźne, długie dready do pasa; włosy rzucające cień; szybsza symulacja (Web Worker).
-- [ ] Dopasowanie ze zdjęcia: MediaPipe Face Landmarker (478 pkt) → kamera + PCA + kontrolki; opcjonalnie tekstura z foto.
+- [x] Dopasowanie ze zdjęcia (runda 8): MediaPipe → pozycja + PCA + kontrolki, kolor skóry; siła i naturalność.
+- [ ] Dokładniejsze 3D ze zdjęcia: sieć 3DMM (MICA/DECA, onnxruntime-web) lub kilka zdjęć (przód + profil).
 
 ## Etap 6. UI, zapis, wydajność
 - [ ] Miniatury zapisanych twarzy, porównanie A/B, eksport PNG/GLB, 60 fps przy obracaniu, tryb kart dla słabszego GPU.

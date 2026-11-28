@@ -12,6 +12,7 @@ import { nameModes } from './head/modes.js';
 import { skinAttributes, patchSkin } from './render/skin.js';
 import { Cavity } from './render/cavity.js';
 import { EYE_U } from './render/eyes.js';
+import * as photo from './photo/fit.js';
 import { HairSystem } from './hair/hair.js';
 
 const viewer = new Viewer(document.getElementById('view'));
@@ -107,5 +108,5 @@ hair.generate();
 cavity.extra = skin.fields.nostril; cavity.update();
 const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU, hair });
 document.getElementById('loading').remove();
-window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames, skinU, hair };
+window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames, skinU, hair, photo };
 window.__ready = true;

@@ -125,7 +125,7 @@ export class UI {
     top.append(tools, views, light);
 
     const nav = el('nav', 'cats');
-    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra'], ['hairline', 'Linia włosów'], ['hair', 'Fryzura'], ['haircolor', 'Kolor włosów'], ['photo', 'Ze zdjęcia', 'etap 5']];
+    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra'], ['hairline', 'Linia włosów'], ['hair', 'Fryzura'], ['haircolor', 'Kolor włosów'], ['photo', 'Ze zdjęcia']];
     this.catBtns = {};
     for (const [id, name, soon] of cats) {
       const b = el('button', 'cat' + (soon ? ' soon' : ''), `<span>${name}</span>${soon ? `<em>${soon}</em>` : ''}`);
@@ -157,7 +157,8 @@ export class UI {
     if (cat === 'hair') return this.buildHair(p);
     if (cat === 'hairline') return this.buildHairline(p);
     if (cat === 'haircolor') return this.buildHairColor(p);
-    if (cat === 'photo') {
+    if (cat === 'photo') return this.buildPhoto(p);
+    if (false) {
       const t = { hair: 'Silnik fryzur: linia włosów (Norwood), fade w numerach nasadki, pasma z cieniowaniem Marschnera – etap 4–5.', photo: 'Dopasowanie twarzy ze zdjęcia (MediaPipe, 478 punktów) – etap 5.' }[cat];
       p.appendChild(el('p', 'soon-note', t)); return;
     }
@@ -301,6 +302,49 @@ export class UI {
     this.hairSlider(p, 'Eumelanina (ciemność)', 'eu', 0, 9, v => v.toFixed(1)); this.hairSlider(p, 'Feomelanina (rudość)', 'pheo', 0, 3, v => v.toFixed(2));
     this.hairSlider(p, 'Siwizna', 'grey', 0, 1, v => Math.round(v * 100) + '%');
     const b = el('button', 'big', 'Brwi w kolorze włosów'); b.onclick = () => { const c = hairColor(H.eu, H.pheo); this.brows.mat.color.setRGB(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); }; p.appendChild(b);
+  }
+
+  buildPhoto(p) {
+    const F = window.app.photo, st = this.photoState || (this.photoState = { gain: 1, reg: 1, skin: true });
+    p.appendChild(el('p', 'note', 'Wczytaj zdjęcie twarzy na wprost (dobre światło, neutralna mina). MediaPipe znajduje 478 punktów twarzy, a program dobiera cechy i suwaki anatomiczne. To przybliżenie: z jednego zdjęcia dobrze widać proporcje z przodu, gorzej głębię (profil nosa, wysunięcie żuchwy) – popraw je potem suwakami.'));
+    const inp = el('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    const pick = el('button', 'big', 'Wybierz zdjęcie'); pick.onclick = () => inp.click();
+    const cv = el('canvas', 'photo-prev'); const info = el('p', 'note', st.msg || '');
+    p.append(pick, inp, cv, info);
+    const draw = () => {
+      if (!st.img) { cv.style.display = 'none'; return; }
+      const W = 300, H = Math.round(W * st.img.naturalHeight / st.img.naturalWidth); cv.width = W; cv.height = H; cv.style.display = 'block';
+      const g = cv.getContext('2d'); g.drawImage(st.img, 0, 0, W, H);
+      if (st.det) { g.fillStyle = 'rgba(240,201,138,.9)'; for (const q of st.det.raw.slice(0, 468)) { g.fillRect(q.x * W - 0.8, q.y * H - 0.8, 1.6, 1.6); } }
+    };
+    const fit = () => {
+      if (!st.det) return;
+      const r = F.fitFace(this.model, this.rig, st.det, { reg: st.reg });
+      st.id0 = Float32Array.from(this.model.ident); st.v0 = { ...this.model.values };
+      applyGain();
+      if (st.skin) { const sk = F.skinFromPhoto(st.img, st.det); Object.assign(this.state.skin, { melanin: sk.melanin, undertone: sk.undertone }); this.applySkin(); }
+      st.msg = `Dopasowano: ${r.points} punktów, średni błąd ${r.err2d.toFixed(1)} mm (na zdjęciu).`; info.textContent = st.msg; this.pushUndo();
+    };
+    const applyGain = () => {
+      if (!st.id0) return; const g = st.gain;
+      for (let k = 0; k < st.id0.length; k++) this.model.ident[k] = st.id0[k] * g;
+      for (const k in st.v0) if (k !== 'pupil') this.model.values[k] = st.v0[k] * g;
+      this.model.identDirty = true; this.model.dirty = true; this._measDirty = true;
+    };
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); st.img = img; st.det = null; draw();
+      info.textContent = 'Szukam twarzy… (pierwszy raz ładuje się model, kilka sekund)';
+      try { st.det = await F.detectFace(img); } catch (e) { info.textContent = 'Błąd detekcji: ' + e.message; return; }
+      if (!st.det) { info.textContent = 'Nie znaleziono twarzy na zdjęciu.'; return; }
+      draw(); fit();
+    };
+    draw();
+    this.addSlider(p, { label: 'Siła dopasowania', min: 0, max: 1.6, hint: 'Mnożnik odchyleń od twarzy średniej. MediaPipe uśrednia rysy, więc lekkie wzmocnienie (1,2–1,4) bywa bliższe zdjęciu.' },
+      { get: () => st.gain, set: v => { st.gain = v; applyGain(); }, step: 0.05, fmt: v => v.toFixed(2) + '×', zero: 1, noHL: true });
+    this.addSlider(p, { label: 'Naturalność (regularyzacja)', min: 0.2, max: 5, hint: 'Większa = bliżej typowej twarzy, mniejsza = wierniej punktom (i ich błędom).' },
+      { get: () => st.reg, set: v => { st.reg = v; clearTimeout(this._ft); this._ft = setTimeout(fit, 150); }, step: 0.05, fmt: v => v.toFixed(2), zero: 1, noHL: true });
+    this.chips(p, [[true, 'Kolor skóry ze zdjęcia'], [false, 'Zostaw kolor skóry']], () => st.skin, v => { st.skin = v; });
   }
 
   buildAge(p) {

@@ -109,7 +109,11 @@ export class Viewer {
     this.accN++;
   }
   // QA / zrzuty: dojdź do zbieżności synchronicznie
-  converge(n = 32) { for (let i = 0; i < n && this.accN < this.accMax; i++) { for (const f of this.onFrame) f(); this.renderFrame(); } }
+  converge(n = 32) {
+    this.camera.updateMatrixWorld();
+    if (this.dirty || this.camChanged()) { this.accN = 0; this.dirty = true; }   // nowy stan = od zera (inaczej zostawał stary obraz)
+    for (let i = 0; i < n && this.accN < this.accMax; i++) { for (const f of this.onFrame) f(); this.renderFrame(); }
+  }
 
   setLight(name) {
     const L = LIGHTS[name] || LIGHTS.studio;
