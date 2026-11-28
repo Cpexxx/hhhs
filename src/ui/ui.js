@@ -342,13 +342,8 @@ export class UI {
     const pick = el('button', 'big', '1. Zdjęcie z przodu'); pick.onclick = () => inp.click();
     const inp2 = el('input'); inp2.type = 'file'; inp2.accept = 'image/*'; inp2.style.display = 'none';
     const pick2 = el('button', 'big', '2. Zdjęcie z profilu (opcjonalnie)'); pick2.onclick = () => inp2.click();
-    const inp3 = el('input'); inp3.type = 'file'; inp3.accept = 'image/*'; inp3.style.display = 'none';
-    const pick3 = el('button', 'big', '3. Drugi profil (opcjonalnie, do tekstury)'); pick3.onclick = () => inp3.click();
     const cv = el('canvas', 'photo-prev'), cv2 = el('canvas', 'photo-prev'); const info = el('p', 'note', st.msg || '');
-    p.append(pick, inp, cv, pick2, inp2, cv2, pick3, inp3, info);
-    inp3.onchange = async () => { const f = inp3.files[0]; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); st.img3 = img;
-      info.textContent = 'Szukam linii drugiego profilu…'; try { st.prof3 = await F.detectProfile(img); } catch (e) { st.prof3 = null; }
-      info.textContent = st.prof3 ? (st.prof3.dir === (st.prof && st.prof.dir) ? 'Uwaga: oba profile są z tej samej strony.' : 'Drugi profil gotowy (używany przy teksturze).') : 'Nie znaleziono twarzy z profilu.'; };
+    p.append(pick, inp, cv, pick2, inp2, cv2, info);
     const draw = () => {
       if (!st.img) { cv.style.display = 'none'; return; }
       const W = 300, H = Math.round(W * st.img.naturalHeight / st.img.naturalWidth); cv.width = W; cv.height = H; cv.style.display = 'block';
@@ -399,7 +394,7 @@ export class UI {
     this.chips(p, [[true, 'Kolor skóry ze zdjęcia'], [false, 'Zostaw kolor skóry']], () => st.skin, v => { st.skin = v; });
     // --- tekstura skóry ze zdjęć ---
     p.appendChild(el('h3', null, 'Tekstura skóry ze zdjęć'));
-    p.appendChild(el('p', 'note', 'Nakłada prawdziwą skórę ze zdjęć (koloryt, przebarwienia, zaczerwienienia) na model. Najpierw dopasuj kształt – tekstura liczy się dla bieżącej twarzy. Oświetlenie ze zdjęcia jest usuwane, średni kolor bierze się z odcienia w zakładce Skóra.'));
+    p.appendChild(el('p', 'note', 'Nakłada prawdziwą skórę ze zdjęcia z przodu (koloryt, przebarwienia, zaczerwienienia, cienie pod oczami) na model. Najpierw dopasuj kształt – tekstura liczy się dla bieżącej twarzy. Oświetlenie ze zdjęcia jest usuwane, średni kolor bierze się z odcienia w zakładce Skóra.'));
     const tb = el('button', 'big', 'Nałóż teksturę ze zdjęć'); p.appendChild(tb);
     const tinfo = el('p', 'note', this.photoTex ? 'Tekstura nałożona.' : ''); p.appendChild(tinfo);
     tb.onclick = async () => {
@@ -407,12 +402,11 @@ export class UI {
       tinfo.textContent = 'Wypalanie tekstury… (kilka sekund)'; await new Promise(r => setTimeout(r, 30));
       try {
         const views = [{ img: st.img, cam: F.frontCamera(this.model, st.det), weight: 1 }];
-        if (st.prof && st.img2) { const mt = F.profileMatch(this.model, this.rig, st.prof); if (mt) views.push({ img: st.img2, cam: F.profileCamera(st.prof, mt), weight: 0.8 }); }
-        if (st.prof3 && st.img3) { const mt = F.profileMatch(this.model, this.rig, st.prof3); if (mt) views.push({ img: st.img3, cam: F.profileCamera(st.prof3, mt), weight: 0.8 }); }
+        // tylko przód: zdjęcia z profilu dawały szwy (inne światło, mniej dokładne wyrównanie) – policzki dostają kolor rozlany z przodu
         const tc = toneColor(this.state.skin.melanin, this.state.skin.undertone);
         const r = await F.bakeTexture(this.model, views, { size: 1024, target: [tc.r, tc.g, tc.b], keepHue: 0.35 });
         this.setPhotoTexture(r.data, r.W, r.H, r.fill);
-        tinfo.textContent = `Gotowe (${views.length} ${views.length === 1 ? 'zdjęcie' : 'zdjęcia'}).`;
+        tinfo.textContent = 'Gotowe.';
       } catch (e) { tinfo.textContent = 'Błąd: ' + e.message; }
     };
     this.addSlider(p, { label: 'Siła tekstury', min: 0, max: 1 }, { get: () => this.skinU.uPhotoMix.value, set: v => { this.skinU.uPhotoMix.value = v; this.viewer.invalidate(); }, step: 0.05, fmt: v => Math.round(v * 100) + '%', zero: this.photoTex ? 1 : 0, noHL: true });
