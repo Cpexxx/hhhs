@@ -53,6 +53,7 @@ export function skinAttributes(model, rig, skinColor) {
   g.setAttribute('sk', new THREE.BufferAttribute(toR(sk, 4), 4));
   g.setAttribute('wr', new THREE.BufferAttribute(toR(wr, 4), 4));
   g.setAttribute('wr2', new THREE.BufferAttribute(toR(wr2, 4), 4));
+  g.setAttribute('scalp', new THREE.BufferAttribute(new Float32Array(R * 2), 2));   // gęstość i długość włosów (fryzura)
 }
 
 const GLSL_NOISE = /* glsl */`
@@ -80,10 +81,10 @@ export function patchSkin(mat, uniforms) {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute vec3 pos0; attribute vec4 sk; attribute vec4 wr; attribute vec4 wr2; attribute float cav;
-varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO;`)
+attribute vec3 pos0; attribute vec4 sk; attribute vec4 wr; attribute vec4 wr2; attribute float cav; attribute vec2 scalp;
+varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO; varying vec2 vScalp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav;`);
+vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav; vScalp = scalp;`);
     const lp = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
       `{ // SSS: czerwony kanał z gładką normalną i mocniej owinięty, niebieski z pełnym detalem
@@ -98,7 +99,8 @@ vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav;`);
       }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO;
+varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO; varying vec2 vScalp;
+uniform vec3 uHairCol;
 uniform float uAge, uPore, uWrinkle, uSSS, uFreckle, uAgeSpots, uMicro, uCapil, uEven;
 uniform vec3 uExL, uEyeC; uniform vec4 uMoles[8];
 vec3 gNs; float gThin; float gCav; float gPore;
@@ -181,6 +183,17 @@ float skinHeight(vec3 p, float fw) {
     // pieprzyki
     for (int i = 0; i < 8; i++) { vec4 m = uMoles[i]; if (m.w <= 0.0) continue; float d = length(p - m.xyz);
       float s = 1.0 - smoothstep(m.w * 0.55, m.w, d); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.085, 0.05) * (0.8 + 0.4 * hash13(m.xyz)), s * 0.9); }
+    // skóra głowy pod włosami: szarawy cień odrostu, mieszki/zarost przy krótkich cięciach, cień pod dłuższymi
+    if (vScalp.x > 0.01) {
+      float hd = vScalp.x, hl = vScalp.y;
+      vec2 wf = worley(p / 0.42);
+      float dots = (1.0 - smoothstep(0.1, 0.32, wf.x)) * step(0.25, wf.y);
+      float shortK = 1.0 - smoothstep(0.08, 0.9, hl);
+      float far = smoothstep(0.08, 0.3, fw);           // z daleka: kropki uśrednione do koloru
+      vec3 shade = mix(diffuseColor.rgb, uHairCol, 0.55);
+      diffuseColor.rgb = mix(diffuseColor.rgb, shade, hd * mix(dots * 0.9, 0.42, far) * (0.35 + 0.65 * shortK));
+      diffuseColor.rgb *= 1.0 - hd * 0.5 * smoothstep(0.25, 2.0, hl);
+    }
   }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = roughnessFactor * (1.0 - 0.28 * vSk.y - 0.25 * vSk.z) + 0.04 * uAge;`)

@@ -11,6 +11,7 @@ import { SkinColor } from './render/skincolor.js';
 import { nameModes } from './head/modes.js';
 import { skinAttributes, patchSkin } from './render/skin.js';
 import { Cavity } from './render/cavity.js';
+import { HairSystem } from './hair/hair.js';
 
 const viewer = new Viewer(document.getElementById('view'));
 const ict = await loadICT();
@@ -67,6 +68,7 @@ const skinU = {
   uExL: { value: new THREE.Vector3(Math.abs(L.ex[0]) * 10, L.ex[1] * 10, L.ex[2] * 10) },
   uEyeC: { value: new THREE.Vector3(Math.abs(E[0]) * 10, E[1] * 10, E[2] * 10) },
   uMoles: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uHairCol: { value: new THREE.Vector3(0.05, 0.03, 0.02) },
 };
 patchSkin(mats.skin, skinU);
 // pieprzyki: losowe miejsca na twarzy/szyi (neutralne, mm)
@@ -80,8 +82,10 @@ skin.moles = (count, seed) => {
 const measures = makeMeasures(ict, rig.landmarks);
 const modeNames = nameModes(ict, rig.landmarks, 30);
 skin.moles(0, 7);
+const hair = new HairSystem({ model, rig, viewer, skinU });
+hair.generate();
 cavity.extra = skin.fields.nostril; cavity.update();
-const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU });
+const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU, hair });
 document.getElementById('loading').remove();
-window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames, skinU };
+window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames, skinU, hair };
 window.__ready = true;

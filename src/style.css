@@ -62,3 +62,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
 .modal textarea{width:100%;height:110px;background:#0d0f12;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:11px monospace;resize:none}
 .modal .acts{display:flex;gap:6px;margin-top:10px}.saved{display:flex;flex-wrap:wrap;gap:6px}.saved h4{width:100%}
 ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.chip{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:5px 10px;font-size:11.5px;color:#c9cdd3}
+.chip:hover{border-color:var(--acc)}
+.chip.on{border-color:var(--acc);color:var(--acc2);background:rgba(217,168,97,.12)}

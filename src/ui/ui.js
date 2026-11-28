@@ -4,13 +4,16 @@ import { irisTexture } from '../render/eyes.js';
 import { BROW_COLORS, BROW_DEFAULT } from '../render/brows.js';
 import { SKIN_DEFAULT } from '../render/skincolor.js';
 import { TONE_PRESETS, toneColor } from '../render/skin.js';
+import { HAIR_STYLES, HAIR_DEFAULT } from '../hair/hair.js';
+import { HAIR_COLORS, hairColor } from '../hair/render.js';
+import { guardName } from '../hair/scalp.js';
 
 const FOCUS = {
   genetics: [[0, 1.5, 2], 98, 0.35, 0.08], skull: [[0, 2.5, 0], 95, 1.0, 0.22], forehead: [[0, 5.5, 8], 58, 0.45, 0.12],
   eyes: [[1.2, 3.6, 9], 36, 0.3, 0.04], nose: [[0, 1.2, 11], 44, 0.8, 0.03], cheeks: [[0, 1, 7], 64, 0.5, 0.05],
   maxilla: [[0, -0.5, 9], 60, 1.15, 0.02], mouth: [[0, -3.3, 10.5], 38, 0.35, 0.02], jaw: [[0, -4, 5], 86, 0.8, -0.04],
   ears: [[6.5, 1.5, 0], 44, 1.55, 0.08], neck: [[0, -6, 2], 92, 0.9, 0.0], tissue: [[0, 0, 5], 74, 0.45, 0.04],
-  skin: [[0, 1.5, 2], 70, 0.4, 0.06], hair: [[0, 5, 0], 95, 0.7, 0.25], photo: [[0, 1.5, 2], 98, 0, 0.05],
+  skin: [[0, 1.5, 2], 70, 0.4, 0.06], hair: [[0, 5, 0], 90, 0.75, 0.2], hairline: [[0, 7, 4], 62, 0.55, 0.3], haircolor: [[0, 6, 1], 70, 0.6, 0.2], photo: [[0, 1.5, 2], 98, 0, 0.05],
 };
 
 const IRIS = {
@@ -22,8 +25,8 @@ const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toF
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 export class UI {
-  constructor({ root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU }) {
-    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU });
+  constructor({ root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU, hair }) {
+    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU, hair });
     this.state = { age: 25, iris: 'Brązowe', light: 'studio', sigma: 0.8, brow: { ...BROW_DEFAULT }, skin: { ...SKIN_DEFAULT } };
     this.model.set('masc', 1);
     this.undo = []; this.redo = [];
@@ -36,7 +39,7 @@ export class UI {
 
   // ---------- stan ----------
   snapshot() {
-    return JSON.stringify({ v: 1, ident: Array.from(this.model.ident, x => +x.toFixed(3)), values: Object.fromEntries(Object.entries(this.model.values).filter(([, x]) => x).map(([k, x]) => [k, +x.toFixed(2)])), ...this.state });
+    return JSON.stringify({ v: 1, hair: this.hair.params, ident: Array.from(this.model.ident, x => +x.toFixed(3)), values: Object.fromEntries(Object.entries(this.model.values).filter(([, x]) => x).map(([k, x]) => [k, +x.toFixed(2)])), ...this.state });
   }
   restore(json) {
     const s = typeof json === 'string' ? JSON.parse(json) : json;
@@ -48,6 +51,7 @@ export class UI {
     Object.assign(this.state, { age: s.age ?? 25, iris: s.iris || 'Brązowe', light: s.light || 'studio', sigma: s.sigma ?? 0.8,
       brow: { ...BROW_DEFAULT, ...(s.brow || {}) }, skin: { ...SKIN_DEFAULT, ...(s.skin || {}) } });
     this.applyAge(); this.applyIris(); this.viewer.setLight(this.state.light); this.applyBrows(); this.applySkin();
+    if (s.hair) { this.hair.params = { ...this.hair.params, ...s.hair }; this.hair.schedule(10); }
     this.model.dirty = true; this.refresh();
   }
   pushUndo() { const s = this.snapshot(); if (this.undo[this.undo.length - 1] !== s) { this.undo.push(s); this.redo.length = 0; if (this.undo.length > 200) this.undo.shift(); } }
@@ -121,7 +125,7 @@ export class UI {
     top.append(tools, views, light);
 
     const nav = el('nav', 'cats');
-    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra'], ['hair', 'Fryzura', 'etap 4'], ['photo', 'Ze zdjęcia', 'etap 5']];
+    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra'], ['hairline', 'Linia włosów'], ['hair', 'Fryzura'], ['haircolor', 'Kolor włosów'], ['photo', 'Ze zdjęcia', 'etap 5']];
     this.catBtns = {};
     for (const [id, name, soon] of cats) {
       const b = el('button', 'cat' + (soon ? ' soon' : ''), `<span>${name}</span>${soon ? `<em>${soon}</em>` : ''}`);
@@ -145,12 +149,15 @@ export class UI {
     for (const [id, b] of Object.entries(this.catBtns)) b.classList.toggle('on', id === cat);
     const f = FOCUS[cat]; if (f) this.viewer.focus(...f);
     const p = this.panel; p.innerHTML = '';
-    const title = [...CATEGORIES, ['genetics', 'Genetyka'], ['skin', 'Skóra'], ['hair', 'Fryzura'], ['photo', 'Ze zdjęcia']].find(c => c[0] === cat)[1];
+    const title = [...CATEGORIES, ['genetics', 'Genetyka'], ['skin', 'Skóra'], ['hairline', 'Linia włosów'], ['hair', 'Fryzura'], ['haircolor', 'Kolor włosów'], ['photo', 'Ze zdjęcia']].find(c => c[0] === cat)[1];
     p.appendChild(el('h2', null, title));
     this.sliders = [];
     if (cat === 'genetics') return this.buildGenetics(p);
     if (cat === 'skin') return this.buildSkin(p);
-    if (cat === 'hair' || cat === 'photo') {
+    if (cat === 'hair') return this.buildHair(p);
+    if (cat === 'hairline') return this.buildHairline(p);
+    if (cat === 'haircolor') return this.buildHairColor(p);
+    if (cat === 'photo') {
       const t = { hair: 'Silnik fryzur: linia włosów (Norwood), fade w numerach nasadki, pasma z cieniowaniem Marschnera – etap 4–5.', photo: 'Dopasowanie twarzy ze zdjęcia (MediaPipe, 478 punktów) – etap 5.' }[cat];
       p.appendChild(el('p', 'soon-note', t)); return;
     }
@@ -224,6 +231,57 @@ export class UI {
     S('Piegi', 'freckles', 0, 1.5, 0);
     S('Pieprzyki', 'moles', 0, 8, 0, '', v => String(Math.round(v)));
     S('Rozmieszczenie pieprzyków', 'moleSeed', 1, 50, 7, '', v => '#' + Math.round(v));
+  }
+
+  // ---------- fryzura ----------
+  hairSlider(p, label, k, min, max, fmtF, hint, step) {
+    const H = this.hair.params;
+    return this.addSlider(p, { label, min, max, hint }, { get: () => H[k], set: v => { this.hair.set({ [k]: v }); }, step: step || (max - min) / 100, fmt: fmtF || (v => v.toFixed(2)), zero: ({ ...HAIR_DEFAULT, ...(HAIR_STYLES[H.style] || {}) })[k], noHL: true });
+  }
+  chips(p, items, cur, pick) {
+    const w = el('div', 'chips');
+    for (const [v, n] of items) { const b = el('button', 'chip' + (cur() === v ? ' on' : ''), n); b.onclick = () => { pick(v); w.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); this.pushUndo(); }; w.appendChild(b); }
+    p.appendChild(w);
+  }
+  buildHair(p) {
+    const H = this.hair.params;
+    p.appendChild(el('h3', null, 'Gotowe fryzury'));
+    this.chips(p, Object.keys(HAIR_STYLES).map(n => [n, n]), () => H.style, n => { this.hair.style(n); setTimeout(() => this.select('hair'), 30); });
+    const cm = v => v < 3 ? guardName(v) : `${v.toFixed(1)} cm`;
+    p.appendChild(el('h3', null, 'Długość'));
+    this.hairSlider(p, 'Góra', 'top', 0.1, 14, cm); this.hairSlider(p, 'Grzywka', 'fringe', 0.1, 16, cm);
+    this.hairSlider(p, 'Boki', 'sides', 0.05, 6, cm, 'Do 2,5 cm pokazuje numer nasadki maszynki'); this.hairSlider(p, 'Tył', 'back', 0.05, 6, cm); this.hairSlider(p, 'Kark', 'napeL', 0.05, 4, cm);
+    p.appendChild(el('h3', null, 'Fade / przejście'));
+    this.chips(p, [['none', 'Brak'], ['taper', 'Taper'], ['low', 'Low'], ['mid', 'Mid'], ['high', 'High'], ['skin', 'Skin (do skóry)']], () => H.fade, v => this.hair.set({ fade: v }));
+    this.hairSlider(p, 'Najkrótsze (start fade)', 'fadeMin', 0.02, 1.0, cm); this.hairSlider(p, 'Wysokość przejścia', 'fadeShift', -2, 3, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
+    this.chips(p, [[false, 'Płynnie z górą'], [true, 'Undercut (odcięte)']], () => H.undercut, v => this.hair.set({ undercut: v }));
+    this.hairSlider(p, 'Linia góra/boki', 'topLine', 36, 60, v => v.toFixed(0) + '°', 'Gdzie zaczyna się długa góra');
+    p.appendChild(el('h3', null, 'Układanie'));
+    this.chips(p, [['forward', 'Do przodu'], ['back', 'Do tyłu'], ['side', 'Na bok'], ['up', 'Do góry (quiff)'], ['natural', 'Naturalnie'], ['messy', 'Roztrzepane']], () => H.comb, v => this.hair.set({ comb: v }));
+    this.hairSlider(p, 'Przedziałek (prawy ↔ lewy)', 'part', -1, 1, v => v > 0.05 ? 'lewy' : v < -0.05 ? 'prawy' : 'środek');
+    this.hairSlider(p, 'Uniesienie', 'lift', 0, 1.2); this.hairSlider(p, 'Objętość', 'volume', 0, 1.2); this.hairSlider(p, 'Tekstura (nieład)', 'texture', 0, 1.2);
+    this.hairSlider(p, 'Fala', 'wave', 0, 1.2, null, 'Pełne loki i afro – etap 5'); this.hairSlider(p, 'Sztywność', 'stiff', 0, 1); this.hairSlider(p, 'Zlepianie w kosmyki', 'clump', 0, 1);
+    p.appendChild(el('h3', null, 'Włos'));
+    this.hairSlider(p, 'Gęstość', 'density', 0, 1.5); this.hairSlider(p, 'Grubość włosa', 'thick', 0.5, 1.8); this.hairSlider(p, 'Połysk (produkt)', 'shine', 0.2, 2.2);
+    const info = el('p', 'note'); const upd = () => { info.textContent = `${this.hair.lastCount || 0} włosów · ${Math.round(this.hair.lastMs || 0)} ms`; }; upd(); this.hair.onGenerated = upd; p.appendChild(info);
+  }
+  buildHairline(p) {
+    p.appendChild(el('p', 'note', 'Linia włosów i łysienie. Skala Norwooda: 1 = pełna linia, 2–3 = zakola, 4–5 = łysina na czubku, 6–7 = łysina typu podkowa.'));
+    const nw = v => { const n = Math.round(v * 2) / 2; return 'Norwood ' + n + (n >= 4 ? ' (korona)' : ''); };
+    this.hairSlider(p, 'Łysienie (skala Norwooda)', 'norwood', 1, 7, nw, null, 0.05);
+    this.hairSlider(p, 'Wysokość linii czoła', 'hairline', -1.5, 3, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
+    this.hairSlider(p, 'Zakola (dodatkowo)', 'temples', -1, 3, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
+    this.hairSlider(p, 'Cypel wdowi', 'widow', 0, 1.2, v => Math.round(v * 100) + '%');
+    this.hairSlider(p, 'Baczki (długość)', 'sideburns', -1.5, 2.5, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
+    this.hairSlider(p, 'Linia karku', 'napeH', -1.5, 2, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
+  }
+  buildHairColor(p) {
+    const H = this.hair.params;
+    this.swatches(p, Object.entries(HAIR_COLORS), () => H.color, n => { const [e, ph] = HAIR_COLORS[n]; this.hair.set({ color: n, eu: e, pheo: ph }); this.select('haircolor'); },
+      ([e, ph]) => `rgb(${hairColor(e, ph).map(v => Math.round(Math.pow(Math.min(1, v * 1.6), 1 / 2.2) * 255)).join(',')})`);
+    this.hairSlider(p, 'Eumelanina (ciemność)', 'eu', 0, 9, v => v.toFixed(1)); this.hairSlider(p, 'Feomelanina (rudość)', 'pheo', 0, 3, v => v.toFixed(2));
+    this.hairSlider(p, 'Siwizna', 'grey', 0, 1, v => Math.round(v * 100) + '%');
+    const b = el('button', 'big', 'Brwi w kolorze włosów'); b.onclick = () => { const c = hairColor(H.eu, H.pheo); this.brows.mat.color.setRGB(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); }; p.appendChild(b);
   }
 
   buildAge(p) {

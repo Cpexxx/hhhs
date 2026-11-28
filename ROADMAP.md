@@ -40,10 +40,13 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [ ] TAA / ostrzejsza okluzja kontaktowa (opcjonalnie, jeśli będzie potrzeba).
 
 ## Etap 4. Fryzury cz. 1
-- [ ] Skalp: krzywa linii włosów, Norwood 1–7, cypel wdowi, zakola, baczki, mapa gęstości, przerzedzenie korony.
-- [ ] Pole kierunku czesania, prowadnice (symulacja, kolizje z głową/uszami), interpolacja do 50–120 tys. pasm.
-- [ ] Render: wstążki na GPU, Marschner (R/TT/TRT), kolor z eu/feomelaniny + siwizna, deep opacity, dithering+TAA.
-- [ ] Fade w numerach nasadki (#0–#8), mikro-pasma + mieszki na skórze; buzz, crew, crop, side part, slick back, quiff, pompadour.
+- [x] Linia włosów (runda 4): Norwood 1–7, wysokość czoła, zakola, cypel wdowi, baczki, kark, łysina na koronie.
+- [x] Kierunek czesania (6 trybów), pasma (~44 tys.) po powierzchni głowy, zlepianie, fale, quiff/pompadour.
+- [x] Render: wstążki na GPU, 2 przesunięte płaty połysku (R/TRT), kolor z melanin + siwizna, samocieniowanie warstw.
+- [x] Fade w numerach nasadki, undercut, mieszki i cień na skórze głowy; 14 presetów.
+- [ ] Włosy rzucają cień (na czoło/uszy) – shadow pass dla wstążek.
+- [ ] Mniej ziarna przy małym rozmiarze (TAA albo filtr czasowy), lepsze długie zaczesane (slick back ma mało objętości).
+- [ ] Gęstsza siatka tyłu głowy (łysina z bliska).
 
 ## Etap 5. Fryzury cz. 2 + zdjęcie
 - [ ] Dłuższe: curtains, flow, long, man bun, mullet; skręt 1A–4C: afro, twisty, dready, cornrows, 360 waves.

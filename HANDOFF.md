@@ -28,6 +28,14 @@ src/render/skin.js          ★ SKÓRA: maski regionów (atrybuty pos0/sk/wr/wr2
                             prześwit uszu, albedo (plamki, naczynka, piegi, pieprzyki, plamy starcze), chropowatość; toneColor
 src/render/cavity.js        okluzja z wklęsłości siatki (2 skale) na wierzchołkach, co aktualizację; extra = nozdrza
 src/render/studio.js        środowisko PMREM: ciemne studio + softboxy (presety światła)
+src/hair/scalp.js           ★ FRYZURY: HeadField (promień głowy na kierunek, bez uszu; środek przy uszach), linia włosów
+                            (punkty kontrolne w azymucie z landmarków: skroń thT, baczek thSb, ucho thEF/thEB), Norwood,
+                            gęstość, strefy długości + fade + undercut, kierunek czesania, numery nasadek (GUARDS)
+src/hair/strands.js         generator: korzenie na trójkątach skóry, marsz po powierzchni na wysokości warstwy, quiff,
+                            fale, zlepianie do prowadnic; kark (ph < -48°) prosto wzdłuż normalnej
+src/hair/render.js          wstążki do kamery w shaderze, pokrycie stochastyczne (cienkie włosy), Kajiya + 2 płaty
+                            połysku, samocieniowanie warstw, kolor z eu/feomelaniny (skalibrowany), siwizna; follow()
+src/hair/hair.js            HairSystem: parametry, presety (HAIR_STYLES), generowanie z opóźnieniem, skóra głowy (scalp)
 src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
 electron/main.cjs           okno + protokół app:// (fetch nie działa na file://)
@@ -59,6 +67,10 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- Włosy: alpha-to-coverage NIE sumuje cienkich włosów (ten sam wzór próbek) – stąd pokrycie stochastyczne w shaderze.
+- Shader włosów: światło / π (jak three), inaczej 3× za jasno. AgX rozjaśnia ciemne tony – kolory kalibrowane renderem.
+- Promienie z środka głowy są styczne do szyi – nie rzutuj włosów karku przez HeadField.
+- Głowa ICT ma niskie sklepienie (gładzizna→szczyt ~8,5 cm): trichion = g.y + 4,4.
 - Pierwsza klatka po starcie bywa bez mapy otoczenia (PMREM) – w QA czekaj chwilę albo rób 2 klatki.
 - GTAO (EffectComposer) próbowane w rundzie 3: spłaszczało obraz i dawało bezużyteczny bufor AO w tej scenie (cm) –
   zastąpione okluzją z wklęsłości (cavity.js). Nie wracać bez powodu.
@@ -73,6 +85,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 4 (2026-11-28): fryzury cz. 1 – linia włosów/Norwood, 14 presetów, fade w nasadkach, pasma, kolor włosów.
 - Runda 3 (2026-11-28): realistyczna skóra (shader), studio PMREM, okluzja z wklęsłości, melanina/podton, znamiona.
 - Runda 2 (2026-11-28): brwi (włoski), naprawione rzęsy, kolor skóry i regionów, zakładka Skóra, nazwy cech PCA, błąd geodezji.
 - Runda 1 (2026-11-28): plan, wybór ICT-FaceKit, etap 1 i większość 2. Zrzuty QA w `.qa/` (nie w repo).
