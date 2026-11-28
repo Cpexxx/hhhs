@@ -8,8 +8,9 @@ export function makeMaterials(ict) {
     sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd6c4),
     specularIntensity: 0.45,
   });
-  const inner = new THREE.MeshStandardMaterial({ color: 0x5a2420, roughness: 0.6 });
-  const teeth = new THREE.MeshPhysicalMaterial({ color: 0xe8e0cc, roughness: 0.25 });
+  const inner = new THREE.MeshStandardMaterial({ color: 0x2a0e0b, roughness: 0.7 });
+  // wnętrze ust jest w cieniu (brak AO) – ciemniejsze zęby, inaczej świecą w szczelinie warg
+  const teeth = new THREE.MeshPhysicalMaterial({ color: 0x6e6658, roughness: 0.35, envMapIntensity: 0.3 });
   const eye = makeEyeMaterials();
   const { sclera, iris, lashes, occlusion } = eye;
   const fluid = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.02, depthWrite: false });

@@ -70,13 +70,13 @@ function scleraTexture(size = 1024) {
 // rzęsy: w ICT każdy pasek ma U w kaflu UDIM (u=6.5..7 / 6.0..6.5 dla oczu), V w 6 pasmach (3 górne, 3 dolne
 // warstwy). Korzeń przy górnej krawędzi pasma (większe v), koniec przy dolnej. Rysujemy obie połówki U.
 const LASH_BANDS = [[0.014, 0.154], [0.18, 0.32], [0.346, 0.486], [0.516, 0.656], [0.682, 0.822], [0.848, 0.988]];
-function lashTexture(w = 2048, h = 1024) {
+function lashTexture(w = 1024, h = 512) {
   const c = canvas(w, h), g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
   LASH_BANDS.forEach(([v0, v1], bi) => {
     const upper = bi >= 3, layer = bi % 3;
     const yRoot = (1 - v1) * h, H = (v1 - v0) * h;
-    const count = upper ? [150, 120, 90][layer] : [110, 80, 0][layer];
+    const count = upper ? [90, 70, 50][layer] : [60, 40, 0][layer];
     for (let i = 0; i < count; i++) {
       const u = 0.01 + rnd() * 0.98, x = u * w;
       // środek powieki dłuższe rzęsy, kąciki krótsze
@@ -87,7 +87,7 @@ function lashTexture(w = 2048, h = 1024) {
       let px = x, py = yRoot; const n = 7;
       for (let k = 1; k <= n; k++) {
         const t = k / n, nx = x + bend * t * t, ny = yRoot + len * t;
-        g.lineWidth = Math.max(0.7, (upper ? 3.4 : 2.4) * (1 - t * 0.85));
+        g.lineWidth = Math.max(1.2, (upper ? 3.6 : 2.6) * (1 - t * 0.7));
         g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); px = nx; py = ny;
       }
     }
@@ -108,7 +108,7 @@ export function makeEyeMaterials() {
       diffuseColor.a *= 1.0 - cornea * 0.985;`);
   };
   sclera.customProgramCacheKey = () => 'sclera1';
-  const lashes = new THREE.MeshStandardMaterial({ alphaMap: lashTexture(), alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.45, color: 0x120c08, envMapIntensity: 0.3 });
+  const lashes = new THREE.MeshLambertMaterial({ alphaMap: lashTexture(), alphaTest: 0.12, alphaToCoverage: true, side: THREE.DoubleSide, color: 0x0b0806 }) // bez połysku: przy ostrym kącie Fresnel bielił paski;
   // okluzja: ciemny, miękki pas przy linii powiek (v = 0.5), zanika w górę/dół i na końcach
   const occlusion = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false });
   occlusion.onBeforeCompile = sh => {

@@ -13,6 +13,7 @@ export class HeadModel {
     this.values = {};                            // id kontrolki -> wartość
     this.deltas = new Map();                     // id -> {idx:Uint32Array, d:Float32Array} (na 1 jednostkę)
     this.post = [];                              // funkcje (P) po deformacji (np. powieki na gałce)
+    this.onUpdate = [];                          // np. brwi – przeliczane zawsze razem z siatką
     // skóra = twarz + głowa/szyja (tu liczymy regiony i geodezję)
     const { parts } = ict;
     this.isSkin = v => v <= parts.headNeck[1];
@@ -80,6 +81,7 @@ export class HeadModel {
     }
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
     g.computeBoundingSphere();
+    for (const f of this.onUpdate) f(this);
     return true;
   }
 

@@ -51,7 +51,7 @@ class Heap {
 // seeds: tablica indeksów albo [[indeks, odległość początkowa], ...]
 export function geodesic(adj, P, seeds, maxD = Infinity) {
   const N = adj.start.length - 1;
-  const D = new Float32Array(N).fill(Infinity);
+  const D = new Float64Array(N).fill(Infinity); // float64: przy float32 zaokrąglenie dawało key > D[v] i gubiło wierzchołki
   const h = new Heap();
   for (const s of seeds) {
     const [i, d0] = Array.isArray(s) ? s : [s, 0];
@@ -69,7 +69,7 @@ export function geodesic(adj, P, seeds, maxD = Infinity) {
       if (nd < D[u]) { D[u] = nd; h.push(nd, u); }
     }
   }
-  return D;
+  return Float32Array.from(D);
 }
 
 export function vertexNormals(N, P, quads, tris, out = new Float32Array(N * 3)) {

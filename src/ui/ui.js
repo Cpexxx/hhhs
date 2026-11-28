@@ -1,6 +1,8 @@
 // Interfejs w stylu ekranu tworzenia postaci: kategorie po lewej, suwaki po prawej, kamera do regionu.
 import { CATEGORIES } from '../head/controls.js';
 import { irisTexture } from '../render/eyes.js';
+import { BROW_COLORS, BROW_DEFAULT } from '../render/brows.js';
+import { SKIN_TONES, SKIN_DEFAULT } from '../render/skincolor.js';
 
 const FOCUS = {
   genetics: [[0, 1.5, 2], 98, 0.35, 0.08], skull: [[0, 2.5, 0], 95, 1.0, 0.22], forehead: [[0, 5.5, 8], 58, 0.45, 0.12],
@@ -19,9 +21,9 @@ const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toF
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 export class UI {
-  constructor({ root, model, rig, viewer, mats, measures, highlight }) {
-    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight });
-    this.state = { age: 25, iris: 'Brązowe', light: 'studio', sigma: 0.8 };
+  constructor({ root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames }) {
+    Object.assign(this, { root, model, rig, viewer, mats, measures, highlight, brows, skin, modeNames });
+    this.state = { age: 25, iris: 'Brązowe', light: 'studio', sigma: 0.8, brow: { ...BROW_DEFAULT }, skin: { ...SKIN_DEFAULT } };
     this.model.set('masc', 1);
     this.undo = []; this.redo = [];
     this.build();
@@ -42,8 +44,9 @@ export class UI {
     for (const k in this.model.values) this.model.values[k] = 0;
     this.model.values.masc = 1; // domyślnie męska twarz (kod może to nadpisać)
     Object.assign(this.model.values, s.values || {});
-    Object.assign(this.state, { age: s.age ?? 25, iris: s.iris || 'Brązowe', light: s.light || 'studio', sigma: s.sigma ?? 0.8 });
-    this.applyAge(); this.applyIris(); this.viewer.setLight(this.state.light);
+    Object.assign(this.state, { age: s.age ?? 25, iris: s.iris || 'Brązowe', light: s.light || 'studio', sigma: s.sigma ?? 0.8,
+      brow: { ...BROW_DEFAULT, ...(s.brow || {}) }, skin: { ...SKIN_DEFAULT, ...(s.skin || {}) } });
+    this.applyAge(); this.applyIris(); this.viewer.setLight(this.state.light); this.applyBrows(); this.applySkin();
     this.model.dirty = true; this.refresh();
   }
   pushUndo() { const s = this.snapshot(); if (this.undo[this.undo.length - 1] !== s) { this.undo.push(s); this.redo.length = 0; if (this.undo.length > 200) this.undo.shift(); } }
@@ -57,6 +60,18 @@ export class UI {
     this.model.set('age_geo', Math.pow(f, 1.25) * (a > 25 ? 1 : 0));
     if (a < 25) this.model.set('age_geo', 0);
   }
+  applyBrows() { this.brows.generate(this.state.brow); this.skin.setBrowRoots(this.brows.rootsN); this.skin.apply(this.state.skin); }
+  applySkin() { this.skin.apply(this.state.skin); }
+  swatches(p, entries, cur, onPick, css) {
+    const wrap = el('div', 'swatches');
+    for (const [n, c] of entries) {
+      const s = el('button', 'sw' + (cur() === n ? ' on' : '')); s.title = n; s.style.background = css(c);
+      s.onclick = () => { onPick(n); wrap.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === s)); this.pushUndo(); };
+      wrap.appendChild(s);
+    }
+    p.appendChild(wrap);
+  }
+
   applyIris() {
     const m = this.mats.eye.iris; const old = m.map;
     m.map = irisTexture({ base: IRIS[this.state.iris] || IRIS['Brązowe'] }); m.needsUpdate = true; old && old.dispose();
@@ -97,7 +112,7 @@ export class UI {
     top.append(tools, views, light);
 
     const nav = el('nav', 'cats');
-    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra', 'etap 3'], ['hair', 'Fryzura', 'etap 4'], ['photo', 'Ze zdjęcia', 'etap 5']];
+    const cats = [['genetics', 'Genetyka'], ...CATEGORIES, ['skin', 'Skóra'], ['hair', 'Fryzura', 'etap 4'], ['photo', 'Ze zdjęcia', 'etap 5']];
     this.catBtns = {};
     for (const [id, name, soon] of cats) {
       const b = el('button', 'cat' + (soon ? ' soon' : ''), `<span>${name}</span>${soon ? `<em>${soon}</em>` : ''}`);
@@ -125,12 +140,14 @@ export class UI {
     p.appendChild(el('h2', null, title));
     this.sliders = [];
     if (cat === 'genetics') return this.buildGenetics(p);
-    if (cat === 'skin' || cat === 'hair' || cat === 'photo') {
-      const t = { skin: 'Realistyczna skóra (SSS, pory, melanina/hemoglobina, zmarszczki wieku) – następny etap.', hair: 'Silnik fryzur: linia włosów (Norwood), fade w numerach nasadki, pasma z cieniowaniem Marschnera – etap 4–5.', photo: 'Dopasowanie twarzy ze zdjęcia (MediaPipe, 478 punktów) – etap 5.' }[cat];
+    if (cat === 'skin') return this.buildSkin(p);
+    if (cat === 'hair' || cat === 'photo') {
+      const t = { hair: 'Silnik fryzur: linia włosów (Norwood), fade w numerach nasadki, pasma z cieniowaniem Marschnera – etap 4–5.', photo: 'Dopasowanie twarzy ze zdjęcia (MediaPipe, 478 punktów) – etap 5.' }[cat];
       p.appendChild(el('p', 'soon-note', t)); return;
     }
     if (cat === 'tissue') this.buildAge(p);
     if (cat === 'eyes') this.buildIris(p);
+    if (cat === 'forehead') { this.buildBrows(p); p.appendChild(el('h3', null, 'Kości i tkanki')); }
     for (const d of this.rig.defs.filter(d => d.cat === cat && !d.hidden)) this.addSlider(p, d);
   }
 
@@ -159,11 +176,35 @@ export class UI {
     this.addSlider(p, masc, { step: 0.05, fmt: v => v.toFixed(2), zero: 0 });
     this.addSlider(p, { label: 'Zmienność losowania', min: 0.2, max: 2, unit: 'σ' }, { get: () => this.state.sigma, set: v => { this.state.sigma = v; }, step: 0.05, fmt: v => v.toFixed(2) + ' σ', zero: 0.8, noHL: true });
     p.appendChild(el('h3', null, 'Cechy modelu (główne składowe)'));
-    for (let k = 0; k < 24; k++) {
-      this.addSlider(p, { label: `Cecha ${k + 1}`, min: -3, max: 3, unit: 'σ' }, {
-        get: () => this.model.ident[k], set: v => this.model.setIdent(k, v), step: 0.05, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) + ' σ', noHL: true,
+    p.appendChild(el('p', 'note', 'Każda cecha zmienia wiele rzeczy naraz (tak różnią się prawdziwe twarze). Nazwa mówi, co zmienia się najmocniej; reszta w podpowiedzi po najechaniu.'));
+    for (let k = 0; k < this.modeNames.length; k++) {
+      const m = this.modeNames[k];
+      this.addSlider(p, { label: m.label, min: -3, max: 3, unit: 'σ', hint: m.hint }, {
+        get: () => this.model.ident[k] * m.sign, set: v => this.model.setIdent(k, v * m.sign), step: 0.05, fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) + ' σ', noHL: true,
       });
     }
+  }
+
+  buildBrows(p) {
+    const B = this.state.brow, set = (k, v) => { B[k] = v; clearTimeout(this._bt); this._bt = setTimeout(() => this.applyBrows(), 60); };
+    p.appendChild(el('h3', null, 'Brwi – włoski'));
+    this.swatches(p, Object.entries(BROW_COLORS), () => B.color, n => { B.color = n; this.brows.setColor(n); },
+      c => `rgb(${c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)).join(',')})`);
+    const S = (label, k, min, max, zero, hint) => this.addSlider(p, { label, min, max, hint }, { get: () => B[k], set: v => set(k, v), step: 0.02, fmt: v => v.toFixed(2), zero, noHL: true });
+    S('Gęstość', 'density', 0.2, 2, 1); S('Grubość (wysokość)', 'thickness', 0.4, 1.8, 1); S('Łuk', 'arch', -1, 1.5, 0, 'Prosta ↔ wysoko łukowata');
+    S('Długość', 'length', 0.6, 1.25, 1); S('Ogon (zwężenie)', 'tail', 0.3, 2, 1); S('Odstęp między brwiami', 'gap', -1, 2, 0, 'Ujemne = zrośnięte');
+    S('Długość włosków', 'hairLen', 0.5, 1.8, 1); S('Niesforność', 'messy', 0, 1.5, 0.3);
+  }
+
+  buildSkin(p) {
+    const K = this.state.skin, set = (k, v) => { K[k] = v; this.applySkin(); };
+    p.appendChild(el('p', 'note', 'Kolor i rozkład barw skóry. Realistyczny shader (podpowierzchniowe rozpraszanie, pory, zmarszczki) – etap 3.'));
+    p.appendChild(el('h3', null, 'Odcień skóry'));
+    this.swatches(p, Object.entries(SKIN_TONES), () => K.tone, n => set('tone', n), c => c);
+    p.appendChild(el('h3', null, 'Barwa regionów'));
+    const S = (label, k, min, max, hint) => this.addSlider(p, { label, min, max, hint }, { get: () => K[k], set: v => set(k, v), step: 0.02, fmt: v => Math.round(v * 100) + '%', zero: 1, noHL: true });
+    S('Kolor ust', 'lips', 0, 1.4, 'Nasycenie czerwieni warg'); S('Cienie pod oczami', 'eyes', 0, 2, 'Worki, dolina łez, powieki');
+    S('Zaczerwienienie (policzki, nos, uszy)', 'redness', 0, 2); S('Nierówności kolorytu', 'mottle', 0, 2.5);
   }
 
   buildAge(p) {

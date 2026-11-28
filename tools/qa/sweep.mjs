@@ -14,6 +14,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 360, height: 360 } });
 const errs = []; page.on('pageerror', e => errs.push(String(e)));
 await page.goto('http://localhost:5198/'); await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
+await page.evaluate(() => { document.getElementById('ui').style.display = 'none'; window.app.viewer.setShift(0); });
 const defs = await page.evaluate(() => window.app.rig.defs.filter(d => !d.hidden).map(d => ({ id: d.id, cat: d.cat, min: d.min, max: d.max, label: d.label })));
 const want = cats ? cats.split(',') : null;
 for (const d of defs) {

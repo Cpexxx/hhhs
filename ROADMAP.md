@@ -22,11 +22,17 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [ ] Detektor przenikania (powieki/gałka, wargi/zęby) i automatyczny sweep losowych kombinacji z progiem.
 - [ ] Gęstsza siatka tyłu głowy (podział Catmulla-Clarka skalpu – potrzebne pod łysinę i fryzury).
 
+## Runda 2 (2026-11-28) – prośby użytkownika
+- [x] Brwi z włosków: gęstość, grubość, łuk, długość, ogon, odstęp, długość włosków, niesforność, 7 kolorów.
+- [x] Rzęsy widoczne (mipmapy kasowały cienkie włoski; biały Fresnel na paskach).
+- [x] Kolor: odcień skóry (8), czerwień warg z granicą, cienie pod oczami, powieki, rumień policzków/nosa/uszu, plamki.
+- [x] Cechy PCA nazwane automatycznie z pomiarów (np. „Wargi: cienkie ↔ pełne”), podpowiedź z cechami pobocznymi.
+
 ## Etap 3. Skóra i oczy (HD)
 - [ ] Shader skóry: SSS (pre-integrated / screen-space), dwa płaty odbicia, mikronormalne porów (4K, regionalne).
 - [ ] Albedo z melaniny/hemoglobiny (Fitzpatrick I–VI + odcień), mapy regionów (nos, policzki, cień zarostu off).
 - [ ] Zmarszczki wieku (mapy normalnych sterowane wiekiem), piegi, pieprzyki, blizny.
-- [ ] Brwi jako włosy (kształt, gęstość, kolor) – wspólny silnik z fryzurami.
+- [x] Brwi jako włosy (runda 2; do etapu 4: wspólny shader z fryzurami).
 - [ ] Oczy: refrakcja rogówki, głębia tęczówki, wilgoć, lepsze rzęsy (pasma).
 - [ ] Postprocessing: TAA, SSAO, presety światła/HDRI.
 

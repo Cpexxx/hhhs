@@ -32,7 +32,7 @@ export class Viewer {
     const oc = this.controls = new OrbitControls(c, canvas);
     oc.target.set(0, 1, 0);
     oc.enableDamping = true; oc.dampingFactor = 0.08;
-    oc.minDistance = 30; oc.maxDistance = 220; oc.enablePan = false;
+    oc.minDistance = 10; oc.maxDistance = 220; oc.enablePan = false;
     oc.minPolarAngle = 0.35; oc.maxPolarAngle = 2.3;
 
     this.rig = new THREE.Group(); s.add(this.rig);

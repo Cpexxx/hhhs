@@ -6,6 +6,9 @@ import { makeMaterials } from './render/materials.js';
 import { buildRig } from './head/rig.js';
 import { makeMeasures } from './head/measure.js';
 import { UI } from './ui/ui.js';
+import { Brows } from './render/brows.js';
+import { SkinColor } from './render/skincolor.js';
+import { nameModes } from './head/modes.js';
 
 const viewer = new Viewer(document.getElementById('view'));
 const ict = await loadICT();
@@ -44,11 +47,18 @@ viewer.onFrame.push(() => {
 const mesh = new THREE.Mesh(model.geometry, mats.list);
 mesh.castShadow = mesh.receiveShadow = true;
 viewer.scene.add(mesh);
+const brows = new Brows(model);
+viewer.scene.add(brows.mesh);
+model.onUpdate.push(() => brows.update());
 viewer.onFrame.push(() => model.update());
 model.update();
+brows.generate();
+const skin = new SkinColor(model, rig, mats);
+skin.setBrowRoots(brows.rootsN); skin.apply();
 
 const measures = makeMeasures(ict, rig.landmarks);
-const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight });
+const modeNames = nameModes(ict, rig.landmarks, 30);
+const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight, brows, skin, modeNames });
 document.getElementById('loading').remove();
-window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures };
+window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames };
 window.__ready = true;

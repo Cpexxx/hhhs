@@ -19,6 +19,11 @@ src/head/measure.js         pomiary na żywo vs średnia modelu bazowego
 src/render/viewer.js        scena, światła (presety), kamera z płynnym fokusem, przesunięcie kadru (setShift)
 src/render/materials.js     materiały wg grup ICT (skóra tymczasowa – etap 3)
 src/render/eyes.js          tęczówka/twardówka/rzęsy proceduralnie, rogówka w shaderze, okluzja
+src/render/brows.js         brwi z włosków (wstążki), generowane na neutralnej siatce, punkty przypięte do 3 wierzchołków
+                            (przesunięcie styczne + wysokość wzdłuż normalnej); parametry kształtu i kolor
+src/render/skincolor.js     odcień skóry (preset) × mnożnik regionalny per wierzchołek: czerwień warg (geodezja od szpary
+                            ust, profil z konturu warg), cienie pod oczami, powieki, rumień, ucho, cień pod brwiami, plamki
+src/head/modes.js           automatyczne nazwy cech PCA (największa znormalizowana zmiana ~27 pomiarów, sign = kierunek)
 src/ui/ui.js, src/style.css UI w stylu kreatora postaci
 electron/main.cjs           okno + protokół app:// (fetch nie działa na file://)
 tools/build_ict.py          ICT-FaceKit → public/assets/ict.bin (python3 + numpy)
@@ -49,10 +54,15 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- Geodezja liczy w float64 (przy float32 zaokrąglenie gubiło wierzchołki – do rundy 2 pola upper/lower i ucha były ucięte).
+- Rzęsy i inne cienkie pasy oglądane pod kątem: bez połysku (Lambert), inaczej Fresnel je bieli. Alfa: alphaToCoverage.
+- Brwi aktualizuje `model.onUpdate` – nie wywołuj przeliczeń zależnych od siatki tylko z pętli klatek.
+- Wnętrze ust nie ma AO: zęby celowo ciemne (inaczej świecą w szczelinie warg, PCA lekko rozchyla usta).
 - Wygładzanie delt pomija uszy; pole ucha ma geodezyjne wygaszenie 2 cm (inaczej ucho się odrywa).
 - Elipsoidy z plateau (`inner`) i małe promienie dają fałdy – stosuj szerokie pola.
 - Normy pomiarów to średnia modelu, nie tabele Farkasa (landmarki na siatce ≠ definicje pomiarowe).
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 2 (2026-11-28): brwi (włoski), naprawione rzęsy, kolor skóry i regionów, zakładka Skóra, nazwy cech PCA, błąd geodezji.
 - Runda 1 (2026-11-28): plan, wybór ICT-FaceKit, etap 1 i większość 2. Zrzuty QA w `.qa/` (nie w repo).
