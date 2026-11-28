@@ -28,9 +28,14 @@ void main() {
   vec3 S = normalize(cross(T, V));
   float dist = length(cameraPosition - wp.xyz);
   float w = uWidth * mix(1.0, 0.35, attr.y * attr.y);
+#ifdef SHADOWPASS
+  // mapa cieni: włos poszerzony do ~1 teksela, gęstość cienia przez losowe pokrycie (uśrednia się w akumulacji)
+  float cov = clamp(w / 0.035, 0.0, 1.0) * 0.8; float wDraw = 0.035;
+#else
   float px = w / (uPx * dist);               // szerokość w pikselach
   float cov = clamp(px / 0.7, 0.0, 1.0);      // pokrycie dla cieńszych niż piksel
   float wDraw = w / max(cov, 1e-3);
+#endif
   wp.xyz += S * attr.x * 0.5 * wDraw;
   vT = T; vW = wp.xyz; vV = attr.y; vRnd = attr.z; vCov = cov * (1.0 - smoothstep(0.75, 1.0, attr.y) * 0.6); vDepth = extra.x; vGrey = extra.y;
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -39,7 +44,7 @@ void main() {
 
 const FS = /* glsl */`
 uniform vec3 uColor; uniform vec3 uKeyDir, uKeyCol, uRimDir, uRimCol, uFillDir, uFillCol, uAmbTop, uAmbBot;
-uniform float uSpec, uShift, uRough;
+uniform float uSpec, uShift, uRough, uSeed;
 varying vec3 vT; varying vec3 vW; varying float vV; varying float vRnd; varying float vCov; varying float vDepth; varying float vGrey;
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -72,7 +77,7 @@ void main() {
   c += base * mix(uAmbBot, uAmbTop, 0.75) * occ;
   // pokrycie stochastyczne: włos cieńszy niż piksel rysowany w losowych pikselach (ziarno per włos),
   // dzięki czemu nakładające się włosy sumują się poprawnie (alpha-to-coverage dawało każdemu ten sam wzór)
-  if (vCov < 0.999) { float n = fract(sin(dot(gl_FragCoord.xy + vRnd * 917.0, vec2(12.9898, 78.233))) * 43758.5453); if (n > vCov) discard; }
+  if (vCov < 0.999) { float n = fract(sin(dot(gl_FragCoord.xy + vRnd * 917.0 + uSeed * vec2(37.1, 91.7), vec2(12.9898, 78.233))) * 43758.5453); if (n > vCov) discard; }
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -86,12 +91,18 @@ export class HairMesh {
       uKeyDir: { value: new THREE.Vector3() }, uKeyCol: { value: new THREE.Color() }, uRimDir: { value: new THREE.Vector3() }, uRimCol: { value: new THREE.Color() },
       uFillDir: { value: new THREE.Vector3() }, uFillCol: { value: new THREE.Color() },
       uAmbTop: { value: new THREE.Color(0.18, 0.18, 0.2) }, uAmbBot: { value: new THREE.Color(0.06, 0.05, 0.05) },
-      uSpec: { value: 1 }, uShift: { value: 0.12 }, uRough: { value: 0.45 },
+      uSpec: { value: 1 }, uShift: { value: 0.12 }, uRough: { value: 0.45 }, uSeed: { value: 0 },
     };
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.uniforms, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
+    // cień rzucany przez włosy (na czoło, uszy, kark): ta sama geometria rozwijana do światła
+    this.depthMat = new THREE.ShaderMaterial({ vertexShader: VS, uniforms: this.uniforms, defines: { SHADOWPASS: 1 }, side: THREE.DoubleSide,
+      fragmentShader: `uniform float uSeed; varying float vRnd; varying float vCov;
+        void main(){ float n = fract(sin(dot(gl_FragCoord.xy + vRnd * 517.0 + uSeed * vec2(19.3, 71.9), vec2(12.9898, 78.233))) * 43758.5453); if (n > vCov) discard; gl_FragColor = vec4(1.0); }` });
+    this.mesh.customDepthMaterial = this.depthMat; this.mesh.castShadow = true;
     this.mesh.frustumCulled = false; this.mesh.visible = false;
     viewer.onFrame.push(() => this.syncLights());
+    (viewer.onSeed = viewer.onSeed || []).push(n => { this.uniforms.uSeed.value = n; });
   }
 
   syncLights() {
@@ -145,6 +156,7 @@ export class HairMesh {
     this.roots = roots; this.root0 = roots.map(r => r.p.slice());
     this.mesh.visible = strands.length > 0;
     this.model = model;
+    this.viewer.invalidate();
   }
 
   // deformacja głowy po wygenerowaniu: każdy włos przesuwa się z korzeniem
@@ -158,5 +170,6 @@ export class HairMesh {
     const pos = this.mesh.geometry.attributes.position, A = pos.array, B = this.base, O = this.owner;
     for (let v = 0; v < O.length; v++) { const o = 3 * O[v]; A[3 * v] = B[3 * v] + d[o]; A[3 * v + 1] = B[3 * v + 1] + d[o + 1]; A[3 * v + 2] = B[3 * v + 2] + d[o + 2]; }
     pos.needsUpdate = true;
+    this.viewer.invalidate();
   }
 }

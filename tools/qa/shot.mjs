@@ -17,6 +17,7 @@ const errs = [];
 page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); else if (process.env.QA_LOG) console.log('[page]', m.text()); });
 await page.goto('http://localhost:5199/' + (spec.query || ''));
 await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
+await page.evaluate(() => { window.app.viewer.accMax = 1; });
 for (const s of spec.shots) {
   const t0 = Date.now();
   await page.evaluate(async ({ setup, cam }) => {
@@ -28,8 +29,9 @@ for (const s of spec.shots) {
       viewer.setView([tx, ty, tz], d, az, el);
     }
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (viewer.converge) { viewer.accMax = window.__conv ?? 8; viewer.invalidate(); viewer.converge(viewer.accMax); }
   }, s);
-  await page.screenshot({ path: path.join(outDir, s.name + '.png') });
+  await page.screenshot({ path: path.join(outDir, s.name + '.png'), timeout: 600000 });
   console.log(s.name, Date.now() - t0, 'ms');
 }
 if (errs.length) console.log('BŁĘDY:', errs.join('\n')); else console.log('0 błędów');

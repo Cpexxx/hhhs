@@ -64,6 +64,7 @@ export class HairSystem {
   schedule(ms) { clearTimeout(this._t); this._t = setTimeout(() => this.generate(), ms); }
 
   generate() {
+    clearTimeout(this._t);
     const H = this.params, t0 = performance.now();
     const Li = this.rig.landmarks;
     const maxL = Math.max(H.top, H.fringe, H.sides, H.back, H.napeL);

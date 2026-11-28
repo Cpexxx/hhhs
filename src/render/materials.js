@@ -14,8 +14,7 @@ export function makeMaterials(ict) {
   // wnętrze ust jest w cieniu (brak AO) – ciemniejsze zęby, inaczej świecą w szczelinie warg
   const teeth = new THREE.MeshPhysicalMaterial({ color: 0x6e6658, roughness: 0.35, envMapIntensity: 0.3 });
   const eye = makeEyeMaterials();
-  const { sclera, iris, lashes, occlusion } = eye;
-  const fluid = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.02, depthWrite: false });
+  const { sclera, iris, lashes, occlusion, fluid } = eye;
   const hidden = new THREE.MeshBasicMaterial({ visible: false });
   const byName = {
     M_Face: skin, M_BackHead: skin, M_GumsTongue: inner, M_Teeth: teeth,

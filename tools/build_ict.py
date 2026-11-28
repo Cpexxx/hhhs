@@ -96,6 +96,7 @@ def quant(paths):
 
 I, IS = quant(ids)
 E, ES = quant([e + '.obj' for e in expr])
+PU, PS = quant(['PupilDilate_L.obj', 'PupilDilate_R.obj'])   # rozszerzanie źrenicy (ujemne = zwężanie)
 
 blobs = [
     ('base', V0.astype('<f4')),
@@ -106,6 +107,7 @@ blobs = [
     ('tris', np.array(tris, dtype='<u4')),
     ('ident', I.astype('<i2')),
     ('expr', E.astype('<i2')),
+    ('pupil', PU.astype('<i2')),
 ]
 off = {}; pos = 0
 with open(os.path.join(out, 'ict.bin'), 'wb') as f:
@@ -118,7 +120,7 @@ meta = {
     'source': 'ICT-FaceKit (MIT) – USC Institute for Creative Technologies',
     'units': 'cm', 'N': N, 'R': len(rmap), 'K': len(ids), 'E': len(expr),
     'groups': groups, 'offsets': off,
-    'identScale': IS, 'exprScale': ES, 'exprNames': expr,
+    'identScale': IS, 'exprScale': ES, 'pupilScale': PS, 'exprNames': expr,
     'landmarks68': vi['idx_to_landmark_verts'],
     # zakresy wierzchołków bazowych (README ICT-FaceKit)
     'parts': {

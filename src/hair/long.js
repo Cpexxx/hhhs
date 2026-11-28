@@ -204,7 +204,7 @@ export function bunPath(rest, bun, rnd, leftLen) {
   }
   // reszta długości owinięta spiralnie wokół koka
   let left = 3; for (let k = reached + 1; k < n; k++) left += Math.hypot(rest[3 * k] - rest[3 * k - 3], rest[3 * k + 1] - rest[3 * k - 2], rest[3 * k + 2] - rest[3 * k - 1]);
-  if (leftLen) left = Math.min(leftLen, 14);
+  if (leftLen) left = Math.min(leftLen, 24);
   const ax = nrm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]), u = nrm(cross(ax, [0, 1, 0.1])), v = cross(ax, u);
   const turns = left / (6.283 * bun.r), m = Math.max(4, Math.round(left / 0.5));
   for (let i = 1; i <= m; i++) {

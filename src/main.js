@@ -11,6 +11,7 @@ import { SkinColor } from './render/skincolor.js';
 import { nameModes } from './head/modes.js';
 import { skinAttributes, patchSkin } from './render/skin.js';
 import { Cavity } from './render/cavity.js';
+import { EYE_U } from './render/eyes.js';
 import { HairSystem } from './hair/hair.js';
 
 const viewer = new Viewer(document.getElementById('view'));
@@ -19,6 +20,14 @@ const model = new HeadModel(ict);
 const t0 = performance.now();
 const rig = buildRig(model);
 for (const [id, d] of rig.deltas) model.register(id, d);
+// źrenica (kształt ICT PupilDilate, tylko wierzchołki tęczówek): +1 rozszerzona, ujemne zwężona
+if (ict.pupil) {
+  const idx = [], dd = [], N = ict.N, sc = ict.meta.pupilScale;
+  [['irisL', 0], ['irisR', 1]].forEach(([part, k]) => { const [a, b] = ict.parts[part]; for (let v = a; v <= b; v++) { const o = (k * N + v) * 3; const x = ict.pupil[o] * sc[k], y = ict.pupil[o + 1] * sc[k], z = ict.pupil[o + 2] * sc[k]; if (x || y || z) { idx.push(v); dd.push(x, y, z); } } });
+  model.register('pupil', { idx: Uint32Array.from(idx), d: Float32Array.from(dd) });
+  rig.defs.push({ cat: 'eyes', id: 'pupil', label: 'Wielkość źrenicy', unit: '', min: -0.6, max: 0.6, ops: [], hint: 'Ujemne = zwężona (jasne światło), dodatnie = rozszerzona.' });
+  model.set('pupil', -0.35);
+}
 console.log('rig', Math.round(performance.now() - t0), 'ms', rig.deltas.size, 'kontrolek');
 const mats = makeMaterials(ict);
 
@@ -43,18 +52,29 @@ function highlight(id) {
   hl.needsUpdate = true; hlTarget = 1;
 }
 viewer.onFrame.push(() => {
+  if (Math.abs(hlTarget - hlCur) > 0.002) viewer.invalidate();
   hlCur += (hlTarget - hlCur) * 0.2;
   const sh = mats.skin.userData.sh; if (sh) sh.uniforms.uHL.value = hlCur;
 });
 
 const mesh = new THREE.Mesh(model.geometry, mats.list);
-mesh.castShadow = mesh.receiveShadow = true;
+mesh.receiveShadow = true; mesh.castShadow = false;
+// cienie rzuca tylko skóra (i zęby) – przezroczyste warstwy oka (okluzja, film łzowy, rogówka) nie mogą rzucać cienia
+{ const none = new THREE.MeshBasicMaterial({ visible: false }), ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  const caster = new THREE.Mesh(model.geometry, ict.groups.map(g => ['M_Face', 'M_BackHead', 'M_Teeth', 'M_GumsTongue'].includes(g.mat) ? ghost : none));
+  caster.castShadow = true; caster.receiveShadow = false; caster.renderOrder = -1; viewer.scene.add(caster); }
 viewer.scene.add(mesh);
 const brows = new Brows(model);
 viewer.scene.add(brows.mesh);
 const cavity = new Cavity(model);
 model.onUpdate.push(() => { brows.update(); cavity.update(); });
 viewer.onFrame.push(() => model.update());
+model.onUpdate.push(() => viewer.invalidate());
+// szczyt rogówki (oś oka stała – oczy przesuwają się sztywno)
+{ const apex = (a, b) => { let best = a, bz = -1e9; for (let v = a; v <= a + 769; v++) if (ict.base[3 * v + 2] > bz) { bz = ict.base[3 * v + 2]; best = v; } return best; };
+  const iL = apex(ict.parts.eyeballL[0]), iR = apex(ict.parts.eyeballR[0]);
+  const upd = () => { const P = model.P; EYE_U.uApexL.value.set(P[3 * iL], P[3 * iL + 1], P[3 * iL + 2]); EYE_U.uApexR.value.set(P[3 * iR], P[3 * iR + 1], P[3 * iR + 2]); };
+  model.onUpdate.push(upd); }
 model.update();
 brows.generate();
 const skin = new SkinColor(model, rig, mats);

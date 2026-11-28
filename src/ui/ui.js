@@ -17,8 +17,8 @@ const FOCUS = {
 };
 
 const IRIS = {
-  'Ciemnobrązowe': [0.16, 0.09, 0.05], 'Brązowe': [0.32, 0.19, 0.1], 'Piwne': [0.42, 0.32, 0.14],
-  'Zielone': [0.25, 0.36, 0.2], 'Szaroniebieskie': [0.4, 0.48, 0.52], 'Niebieskie': [0.27, 0.42, 0.62], 'Szare': [0.45, 0.47, 0.48],
+  'Ciemnobrązowe': [0.07, 0.035, 0.018], 'Brązowe': [0.16, 0.08, 0.035], 'Piwne': [0.24, 0.16, 0.06],
+  'Zielone': [0.16, 0.24, 0.12], 'Szaroniebieskie': [0.3, 0.37, 0.4], 'Niebieskie': [0.2, 0.33, 0.52], 'Szare': [0.34, 0.36, 0.37],
 };
 
 const fmt = (v, unit) => `${v > 0 ? '+' : ''}${Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}${unit ? ' ' + unit : ''}`;
@@ -46,7 +46,7 @@ export class UI {
     this.model.ident.fill(0); (s.ident || []).forEach((x, k) => { this.model.ident[k] = x; });
     this.model.identDirty = true;
     for (const k in this.model.values) this.model.values[k] = 0;
-    this.model.values.masc = 1; // domyślnie męska twarz (kod może to nadpisać)
+    this.model.values.masc = 1; this.model.values.pupil = -0.35; // domyślne (kod może nadpisać)
     Object.assign(this.model.values, s.values || {});
     Object.assign(this.state, { age: s.age ?? 25, iris: s.iris || 'Brązowe', light: s.light || 'studio', sigma: s.sigma ?? 0.8,
       brow: { ...BROW_DEFAULT, ...(s.brow || {}) }, skin: { ...SKIN_DEFAULT, ...(s.skin || {}) } });
@@ -95,7 +95,7 @@ export class UI {
     for (let k = 0; k < this.model.ict.K; k++) this.model.ident[k] = k < 60 ? g() * sigma : 0;
     this.model.identDirty = true;
     for (const d of this.rig.defs) {
-      if (d.hidden || d.id === 'head_size' || d.id === 'masc') { continue; }
+      if (d.hidden || d.id === 'head_size' || d.id === 'masc' || d.id === 'pupil') { continue; }
       const span = (d.max - d.min) / 2;
       this.model.values[d.id] = Math.random() < 0.45 ? +(g() * span * 0.18 * sigma).toFixed(2) : 0;
       this.model.values[d.id] = Math.max(d.min, Math.min(d.max, this.model.values[d.id]));

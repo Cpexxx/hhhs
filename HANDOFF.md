@@ -16,9 +16,12 @@ src/head/controls.js        DEFINICJE KONTROLEK (kategorie, zakresy, pola, opera
 src/head/rig.js             delty: pole → przesunięcie/jednostkę, uszy sztywne, wygładzanie Laplace'a delt,
                             powiązania części (rzęsy/okluzja/jamy: KNN; gałki i zęby: sztywno), męskość, powieki na gałce
 src/head/measure.js         pomiary na żywo vs średnia modelu bazowego
-src/render/viewer.js        scena, światła (presety), kamera z płynnym fokusem, przesunięcie kadru (setShift)
+src/render/viewer.js        akumulacja progresywna (jitter Halton + ziarno włosów, do 64 klatek gdy nic się nie zmienia;
+                            invalidate() przy każdej zmianie; converge(n) w QA), scena, światła (presety), kamera z płynnym fokusem, przesunięcie kadru (setShift)
 src/render/materials.js     materiały wg grup ICT (skóra tymczasowa – etap 3)
-src/render/eyes.js          tęczówka/twardówka/rzęsy proceduralnie, rogówka w shaderze, okluzja
+src/render/eyes.js          tęczówka per piksel (UV ICT: źrenica r 0.205, rąbek r 0.465), załamanie w rogówce (EYE_U: oś,
+                            szczyt), twardówka z naczyniami, rąbek, rogówka/film łzowy „tylko odbicie” (premultiplied),
+                            okluzja powiek (v=1 górna), rzęsy alphaHash
 src/render/brows.js         brwi z włosków (wstążki), generowane na neutralnej siatce, punkty przypięte do 3 wierzchołków
                             (przesunięcie styczne + wysokość wzdłuż normalnej); parametry kształtu i kolor
 src/render/skincolor.js     odcień skóry (preset) × mnożnik regionalny per wierzchołek: czerwień warg (geodezja od szpary
@@ -71,6 +74,9 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - Pobranie ICT do przebudowy assetu: `git clone --depth 1 https://github.com/USC-ICT/ICT-FaceKit`.
 
 ## Pułapki
+- Cienie rzuca osobna siatka `caster` (tylko skóra/zęby) – przezroczyste warstwy oka rzucały cień kształtu szpary na policzek.
+- QA: shot.mjs ustawia accMax = window.__conv (domyślnie 8) i czeka na zbieżność; zrzut może trwać kilkadziesiąt s.
+- Porównanie kamery w akumulacji w Float64 (Float32 ≠ float64 → reset co klatkę).
 - Długie włosy: kolizje radialne z uszami/barkami odwracały pasma i zakleszczały je – patrz komentarze w long.js.
   Kontrola: skrypt liczący sumę kątów zgięcia pasma (>8 rad = pętla), cel 0.
 - Włosy: alpha-to-coverage NIE sumuje cienkich włosów (ten sam wzór próbek) – stąd pokrycie stochastyczne w shaderze.
@@ -91,6 +97,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 6 (2026-11-28): jakość – akumulacja progresywna, cień włosów, realistyczne oczy (refrakcja, tęczówka, refleksy, źrenica).
 - Runda 5 (2026-11-28): długie (fizyka), skręt 1–4C, afro, twisty, dready, kok, cornrows, mullet, curtains, flow.
 - Runda 4 (2026-11-28): fryzury cz. 1 – linia włosów/Norwood, 14 presetów, fade w nasadkach, pasma, kolor włosów.
 - Runda 3 (2026-11-28): realistyczna skóra (shader), studio PMREM, okluzja z wklęsłości, melanina/podton, znamiona.

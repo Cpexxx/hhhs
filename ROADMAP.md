@@ -35,7 +35,7 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [x] Zmarszczki wieku (czoło, lwia, kurze łapki, pod oczami, szyja, nad wargą), piegi, pieprzyki, plamy starcze.
 - [ ] Blizny, trądzik/przebarwienia (opcjonalnie).
 - [x] Brwi jako włosy (runda 2; do etapu 4: wspólny shader z fryzurami).
-- [ ] Oczy: refrakcja rogówki, głębia tęczówki, wilgoć, lepsze rzęsy (pasma).
+- [x] Oczy (runda 6): refrakcja rogówki, tęczówka per piksel (kryza, krypty, bruzdy, rąbek), refleksy, film łzowy, cień powiek, źrenica, rzęsy.
 - [x] Presety światła: studio PMREM z softboxami (runda 3), okluzja z wklęsłości zamiast SSAO.
 - [ ] TAA / ostrzejsza okluzja kontaktowa (opcjonalnie, jeśli będzie potrzeba).
 
@@ -44,8 +44,8 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [x] Kierunek czesania (6 trybów), pasma (~44 tys.) po powierzchni głowy, zlepianie, fale, quiff/pompadour.
 - [x] Render: wstążki na GPU, 2 przesunięte płaty połysku (R/TRT), kolor z melanin + siwizna, samocieniowanie warstw.
 - [x] Fade w numerach nasadki, undercut, mieszki i cień na skórze głowy; 14 presetów.
-- [ ] Włosy rzucają cień (na czoło/uszy) – shadow pass dla wstążek.
-- [ ] Mniej ziarna przy małym rozmiarze (TAA albo filtr czasowy), lepsze długie zaczesane (slick back ma mało objętości).
+- [x] Włosy rzucają cień (runda 6), ziarno usunięte akumulacją progresywną.
+- [ ] Lepsze długie zaczesane (slick back ma mało objętości).
 - [ ] Gęstsza siatka tyłu głowy (łysina z bliska).
 
 ## Etap 5. Fryzury cz. 2 + zdjęcie

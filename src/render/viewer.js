@@ -52,17 +52,64 @@ export class Viewer {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.onFrame = [];
+    this.initAccum();
+    // zmiana czegokolwiek w interfejsie = obraz od nowa (akumulacja startuje od zera)
+    for (const ev of ['input', 'change', 'click', 'keydown']) window.addEventListener(ev, () => this.invalidate(), true);
     const loop = () => {
       requestAnimationFrame(loop);
       this.step();
       for (const f of this.onFrame) f();
       oc.update();
-      r.render(s, c);
+      this.renderFrame();
     };
     loop();
   }
 
   setShift(px) { this.shiftX = px; this.resize(); }
+
+  // ---------- akumulacja progresywna: gdy nic się nie zmienia, kolejne klatki z przesunięciem subpikselowym i innym
+  // ziarnem (włosy) są uśredniane – gładkie włosy, rzęsy i krawędzie (jakość kosztem pracy GPU w bezczynności) ----------
+  initAccum() {
+    this.accN = 0; this.accMax = 64; this.dirty = true; this.seed = 0;
+    const mk = (samples) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
+    this.rtFrame = mk(4); this.rtA = mk(0); this.rtB = mk(0);
+    const quad = (fs, u) => { const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: fs, depthTest: false, depthWrite: false }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; const sc = new THREE.Scene(); sc.add(q); return { m, sc }; };
+    this.blend = quad('uniform sampler2D tNew, tPrev; uniform float w; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tPrev, vUv), texture2D(tNew, vUv), w); }', { tNew: { value: null }, tPrev: { value: null }, w: { value: 1 } });
+    this.blend.m.toneMapped = false;
+    this.show = quad('uniform sampler2D tAcc; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tAcc, vUv);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', { tAcc: { value: null } });
+    this.qcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.lastCam = new Float64Array(32);
+  }
+  invalidate() { this.dirty = true; }
+  camChanged() {
+    const a = this.camera.matrixWorld.elements, b = this.camera.projectionMatrix.elements, L = this.lastCam; let ch = false;
+    for (let i = 0; i < 16; i++) { if (Math.abs(L[i] - a[i]) > 1e-6) { ch = true; L[i] = a[i]; } if (Math.abs(L[16 + i] - b[i]) > 1e-9 && !this._jit) { ch = true; L[16 + i] = b[i]; } }
+    return ch;
+  }
+  renderFrame() {
+    const r = this.renderer, c = this.camera;
+    this.camera.updateMatrixWorld();
+    if (this.camChanged() || this.dirty || this.tween) { this.accN = 0; this.dirty = false; }
+    if (this.accN >= this.accMax) return;                    // obraz zbieżny – nic nie rysujemy
+    const n = this.accN, el = r.domElement, w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight, pr = r.getPixelRatio();
+    // przesunięcie subpikselowe (Halton 2,3) – pierwsza klatka bez
+    const hal = (i, b) => { let f = 1, x = 0; while (i > 0) { f /= b; x += f * (i % b); i = Math.floor(i / b); } return x; };
+    const jx = n ? (hal(n, 2) - 0.5) / pr : 0, jy = n ? (hal(n, 3) - 0.5) / pr : 0;
+    this._jit = true; c.setViewOffset(w, h, (this.shiftX || 0) + jx, jy, w, h); c.updateProjectionMatrix();
+    this.seed = n;
+    for (const f of this.onSeed || []) f(n);
+    r.setRenderTarget(this.rtFrame); r.render(this.scene, c);
+    // mieszanie
+    const src = n % 2 ? this.rtA : this.rtB, dst = n % 2 ? this.rtB : this.rtA;
+    this.blend.m.uniforms.tNew.value = this.rtFrame.texture; this.blend.m.uniforms.tPrev.value = src.texture; this.blend.m.uniforms.w.value = 1 / (n + 1);
+    r.setRenderTarget(dst); r.render(this.blend.sc, this.qcam);
+    r.setRenderTarget(null); this.show.m.uniforms.tAcc.value = dst.texture; r.render(this.show.sc, this.qcam);
+    // przywrócenie projekcji bez przesunięcia (do porównania zmian kamery)
+    if (this.shiftX) c.setViewOffset(w, h, this.shiftX, 0, w, h); else c.clearViewOffset(); c.updateProjectionMatrix(); this._jit = false;
+    this.accN++;
+  }
+  // QA / zrzuty: dojdź do zbieżności synchronicznie
+  converge(n = 32) { for (let i = 0; i < n && this.accN < this.accMax; i++) { for (const f of this.onFrame) f(); this.renderFrame(); } }
 
   setLight(name) {
     const L = LIGHTS[name] || LIGHTS.studio;
@@ -73,6 +120,7 @@ export class Viewer {
     if (!this.envs[name]) this.envs[name] = this.pmrem.fromScene(studioScene(name), 0.02).texture;
     this.scene.environment = this.envs[name];
     this.scene.environmentIntensity = L.env;
+    this.invalidate();
   }
 
   resize() {
@@ -83,6 +131,7 @@ export class Viewer {
     const sx = this.shiftX || 0;
     if (sx) this.camera.setViewOffset(w, h, sx, 0, w, h); else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    if (this.rtFrame) { const pr = this.renderer.getPixelRatio(); for (const t of [this.rtFrame, this.rtA, this.rtB]) t.setSize(Math.round(w * pr), Math.round(h * pr)); this.invalidate(); }
   }
 
   // płynne przejście kamery do regionu: target [x,y,z], dystans, kąt (azymut, wysokość)

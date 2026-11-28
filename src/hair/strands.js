@@ -186,7 +186,7 @@ function generateLong({ mode, model, H, hf, ref, roots, march, R }) {
   const ropeCount = H.rope === 'dreads' ? 130 : H.rope === 'twists' ? 260 : 0;
   const every = ropeCount ? Math.max(4, Math.round(roots.length / ropeCount)) : 16;
   const guides = roots.filter((_, i) => i % every === 0);
-  const bun = { c: ref.bun, r: 2.4 };
+  const bun = { c: ref.bun, r: 3.1 };
   const gp = guides.map((g, i) => {
     const rr = rng(1000 + i * 7);
     if (mode === 'afro') return afroPath(g.p, hf, H, rr);

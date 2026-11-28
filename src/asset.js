@@ -14,7 +14,7 @@ export async function loadICT(base = './assets/') {
     N: meta.N, R: meta.R, K: meta.K, E: meta.E,
     base: f32('base'), rmap: u32('rmap'), uv: f32('uv'), index: u32('index'),
     quads: u32('quads'), tris: u32('tris'),
-    ident: i16('ident'), expr: i16('expr'),
+    ident: i16('ident'), expr: i16('expr'), pupil: o.pupil ? i16('pupil') : null,
     parts: meta.parts, groups: meta.groups, lm68: meta.landmarks68,
   };
   // UV dla wierzchołka bazowego (pierwszy render-wierzchołek)
