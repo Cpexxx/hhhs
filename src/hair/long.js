@@ -158,9 +158,9 @@ export function childFrom(gp, rootOff, H, rnd, rope) {
 }
 
 // --- afro: pasma od skóry na zewnątrz, do obwiedni ---
-export function afroPath(root, hf, H, rnd) {
+export function afroPath(root, hf, H, rnd, Lz = H.top, flatY = Infinity) {
   const [th, ph] = hf.angles(...root);
-  const n = hf.normal(th, ph), L = H.top;
+  const n = hf.normal(th, ph), L = Lz;
   // kierunek: normalna + lekko w górę i od twarzy
   let d = nrm([n[0] + (rnd() - 0.5) * 0.5, n[1] + 0.25 + (rnd() - 0.5) * 0.5, n[2] - 0.15 + (rnd() - 0.5) * 0.5]);
   const steps = Math.max(3, Math.round(L / 0.6)), out = new Float32Array((steps + 1) * 3), p = [...root];
@@ -170,6 +170,7 @@ export function afroPath(root, hf, H, rnd) {
     p[0] += d[0] * L / steps; p[1] += d[1] * L / steps; p[2] += d[2] * L / steps;
     const [t2, p2, r2] = hf.angles(...p); const sh = hf.radius(t2, p2) + (shell - hf.radius(th, ph));
     if (r2 > sh) { const c = hf.c, kk = sh / r2; for (let j = 0; j < 3; j++) p[j] = c[j] + (p[j] - c[j]) * kk; d = nrm([d[0] + (rnd() - 0.5), d[1] + (rnd() - 0.5), d[2] + (rnd() - 0.5)]); }
+    if (p[1] > flatY) { p[1] = flatY - rnd() * 0.15; d = nrm([d[0] * 1.5, -0.2, d[2] * 1.5]); }   // high-top: płaski wierzch
   }
   return out;
 }

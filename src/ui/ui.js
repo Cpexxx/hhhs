@@ -245,16 +245,25 @@ export class UI {
   }
   buildHair(p) {
     const H = this.hair.params;
-    p.appendChild(el('h3', null, 'Gotowe fryzury'));
-    this.chips(p, Object.keys(HAIR_STYLES).map(n => [n, n]), () => H.style, n => { this.hair.style(n); setTimeout(() => this.select('hair'), 30); });
+    // gotowe fryzury w grupach (automatycznie wg parametrów)
+    const grp = { 'Krótkie': [], 'Średnie i długie': [], 'Kręcone, afro, liny, warkocze': [] };
+    for (const [n, S] of Object.entries(HAIR_STYLES)) {
+      const L = Math.max(S.top ?? 0, S.fringe ?? 0, S.sides ?? 0, S.back ?? 0, S.napeL ?? 0);
+      (S.afro || S.rope || S.rows || (S.curl ?? 0) > 0.5 ? grp['Kręcone, afro, liny, warkocze'] : L > 7 ? grp['Średnie i długie'] : grp['Krótkie']).push(n);
+    }
+    for (const [g, names] of Object.entries(grp)) {
+      p.appendChild(el('h3', null, `${g} (${names.length})`));
+      this.chips(p, names.map(n => [n, n]), () => H.style, n => { this.hair.style(n); setTimeout(() => this.select('hair'), 30); });
+    }
     const cm = v => v < 3 ? guardName(v) : `${v.toFixed(1)} cm`;
     p.appendChild(el('h3', null, 'Długość'));
     this.hairSlider(p, 'Góra', 'top', 0.1, 14, cm); this.hairSlider(p, 'Grzywka', 'fringe', 0.1, 16, cm);
     this.hairSlider(p, 'Boki', 'sides', 0.05, 6, cm, 'Do 2,5 cm pokazuje numer nasadki maszynki'); this.hairSlider(p, 'Tył', 'back', 0.05, 6, cm); this.hairSlider(p, 'Kark', 'napeL', 0.05, 4, cm);
     p.appendChild(el('h3', null, 'Fade / przejście'));
-    this.chips(p, [['none', 'Brak'], ['taper', 'Taper'], ['low', 'Low'], ['mid', 'Mid'], ['high', 'High'], ['skin', 'Skin (do skóry)']], () => H.fade, v => this.hair.set({ fade: v }));
+    this.chips(p, [['none', 'Brak'], ['taper', 'Taper'], ['low', 'Low'], ['mid', 'Mid'], ['high', 'High'], ['skin', 'Skin (do skóry)'], ['drop', 'Drop'], ['burst', 'Burst (wokół ucha)'], ['blurry', 'Blurry']], () => H.fade, v => this.hair.set({ fade: v }));
     this.hairSlider(p, 'Najkrótsze (start fade)', 'fadeMin', 0.02, 1.0, cm); this.hairSlider(p, 'Wysokość przejścia', 'fadeShift', -2, 3, v => (v > 0 ? '+' : '') + v.toFixed(1) + ' cm');
     this.chips(p, [[false, 'Płynnie z górą'], [true, 'Undercut (odcięte)']], () => H.undercut, v => this.hair.set({ undercut: v }));
+    this.hairSlider(p, 'Faux hawk (szerokość pręgi)', 'hawk', 0, 4, v => v < 0.05 ? 'wył.' : v.toFixed(1) + ' cm');
     this.hairSlider(p, 'Linia góra/boki', 'topLine', 36, 60, v => v.toFixed(0) + '°', 'Gdzie zaczyna się długa góra');
     p.appendChild(el('h3', null, 'Układanie'));
     this.chips(p, [['forward', 'Do przodu'], ['back', 'Do tyłu'], ['side', 'Na bok'], ['middle', 'Środkowy przedziałek'], ['up', 'Do góry (quiff)'], ['natural', 'Naturalnie'], ['messy', 'Roztrzepane'], ['bun', 'Kok']], () => H.comb, v => this.hair.set({ comb: v }));
@@ -268,6 +277,7 @@ export class UI {
     this.chips(p, [[false, 'Zwykłe'], [true, 'Afro (obwiednia)']], () => H.afro, v => this.hair.set({ afro: v }));
     this.chips(p, [['', 'Bez lin'], ['twists', 'Twisty'], ['dreads', 'Dready']], () => H.rope, v => this.hair.set({ rope: v }));
     this.hairSlider(p, 'Grubość lin', 'ropeR', 0.5, 2);
+    this.hairSlider(p, 'High-top: płaski wierzch', 'flatTop', 0, 9, v => v < 0.05 ? 'wył.' : v.toFixed(1) + ' cm');
     this.hairSlider(p, 'Cornrows: liczba rzędów', 'rows', 0, 16, v => v < 1 ? 'wył.' : String(Math.round(v)), null, 1);
     this.hairSlider(p, 'Grawitacja', 'gravity', 0, 2); this.hairSlider(p, 'Trzymanie kształtu (produkt)', 'hold', 0, 1);
     p.appendChild(el('h3', null, 'Włos'));

@@ -48,6 +48,12 @@ Po każdym etapie: rendery przed/po do oceny użytkownika.
 - [ ] Lepsze długie zaczesane (slick back ma mało objętości).
 - [ ] Gęstsza siatka tyłu głowy (łysina z bliska).
 
+## Runda 7 (2026-11-28) – fryzury z trendów 2025/2026
+- [x] 29 nowych presetów na podstawie artykułów (FashionBeans, Behindthechair, Ape to Gentleman, Latest-Hairstyles,
+      The Fashionisto; strony czytane przez wyszukiwarkę – bezpośredni dostęp zablokowany w sieci środowiska).
+- [x] Nowe mechanizmy: burst fade (wokół ucha), drop fade, blurry fade, faux hawk (pręga), high-top (płaski wierzch),
+      presety z narzuconym kolorem (platyna) z powrotem do koloru użytkownika, grupy presetów w UI.
+
 ## Etap 5. Fryzury cz. 2 + zdjęcie
 - [x] Dłuższe (runda 5): curtains, flow, długie proste/falowane, man bun, mullet; skręt 1–4C, afro (+ z fadem), twisty, dready, cornrows.
 - [ ] 360 waves, warkocze luźne, długie dready do pasa; włosy rzucające cień; szybsza symulacja (Web Worker).

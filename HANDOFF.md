@@ -97,6 +97,7 @@ Po zmianie: `node tools/qa/sweep.mjs .qa/sweep <kategoria>` i `python3 tools/qa/
 - PCA czasem rozchyla usta (skany); zęby są cofnięte o 3 mm w post.
 
 ## Historia
+- Runda 7 (2026-11-28): 29 fryzur z trendów 2025/26 (55 presetów razem), burst/drop/blurry fade, faux hawk, high-top.
 - Runda 6 (2026-11-28): jakość – akumulacja progresywna, cień włosów, realistyczne oczy (refrakcja, tęczówka, refleksy, źrenica).
 - Runda 5 (2026-11-28): długie (fizyka), skręt 1–4C, afro, twisty, dready, kok, cornrows, mullet, curtains, flow.
 - Runda 4 (2026-11-28): fryzury cz. 1 – linia włosów/Norwood, 14 presetów, fade w nasadkach, pasma, kolor włosów.

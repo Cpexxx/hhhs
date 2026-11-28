@@ -189,7 +189,11 @@ function generateLong({ mode, model, H, hf, ref, roots, march, R }) {
   const bun = { c: ref.bun, r: 3.1 };
   const gp = guides.map((g, i) => {
     const rr = rng(1000 + i * 7);
-    if (mode === 'afro') return afroPath(g.p, hf, H, rr);
+    if (mode === 'afro') {
+      const [th, ph] = hf.angles(...g.p), { above } = densityAt(g.p, th, ph, H, ref, false), { L } = zoneLength(g.p, th, ph, above, H, ref);
+      const topY = hf.c[1] + hf.radius(0, 89);
+      return afroPath(g.p, hf, H, rr, L, H.flatTop > 0 ? topY + H.flatTop : Infinity);
+    }
     if (mode === 'bun') return bunPath2(g.p, hf, bun, H.top, rr, col);
     const rest = march(g, rr, true).pts;
     return simulate(rest, col, { seg: 0.7, grav: H.gravity, hold: H.hold, minH: 0.1 + H.volume * 0.25, pinLen: 0.8 + H.lift * 2 });

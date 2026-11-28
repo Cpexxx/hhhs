@@ -10,7 +10,7 @@ export const HAIR_DEFAULT = {
   fade: 'mid', fadeMin: 0.15, fadeShift: 0, undercut: false,
   comb: 'forward', part: 0.6, lift: 0.3, volume: 0.5, texture: 0.45, wave: 0, stiff: 0.5, clump: 0.5, thick: 1,
   color: 'Ciemny brąz', eu: 4.6, pheo: 0.3, grey: 0, shine: 1,
-  curl: 0, curlSize: 1, frizz: 0.3, afro: false, rope: '', ropeR: 1, rows: 0, gravity: 1, hold: 0.6,
+  curl: 0, curlSize: 1, frizz: 0.3, afro: false, hawk: 0, flatTop: 0, rope: '', ropeR: 1, rows: 0, gravity: 1, hold: 0.6,
 };
 
 // presety (tylko różnice względem domyślnych)
@@ -40,6 +40,36 @@ export const HAIR_STYLES = {
   'Twisty': { top: 9, fringe: 8, sides: 7, back: 8, napeL: 6, fade: 'none', rope: 'twists', ropeR: 1, comb: 'natural', texture: 0.2, volume: 0.6, stiff: 0.6, hold: 0.8 },
   'Dready': { top: 26, fringe: 24, sides: 24, back: 28, napeL: 24, fade: 'none', rope: 'dreads', ropeR: 1, comb: 'natural', texture: 0.2, volume: 0.4, stiff: 0.3, hold: 0.4 },
   'Cornrows': { top: 8, fringe: 8, sides: 8, back: 6, napeL: 6, fade: 'none', rows: 9, comb: 'back', texture: 0.1, clump: 0, volume: 0.1 },
+  // ---- trendy 2025/2026 (FashionBeans, Behindthechair, Ape to Gentleman, Latest-Hairstyles, The Fashionisto) ----
+  'Undercut quiff (matowy)': { top: 8, fringe: 10, sides: 0.3, back: 0.3, napeL: 0.3, fade: 'none', undercut: true, comb: 'up', texture: 0.55, clump: 0.55, volume: 0.75, lift: 0.85, stiff: 0.65, shine: 0.5, topLine: 50 },
+  'High and tight (tapered)': { top: 1.6, fringe: 1.6, sides: 0.3, back: 0.3, napeL: 0.1, fade: 'high', fadeMin: 0.05, comb: 'natural', texture: 0.3, clump: 0.25, volume: 0.2, topLine: 52 },
+  'Messy man bob': { top: 18, fringe: 17, sides: 17, back: 18, napeL: 16, fade: 'none', comb: 'middle', texture: 0.65, clump: 0.6, volume: 0.65, curl: 0.15, frizz: 0.3, stiff: 0.3, hold: 0.35, shine: 0.6 },
+  'Wolf cut': { top: 8, fringe: 9, sides: 11, back: 16, napeL: 18, fade: 'none', comb: 'messy', texture: 0.85, clump: 0.65, volume: 0.9, curl: 0.22, frizz: 0.4, stiff: 0.45, lift: 0.4, shine: 0.6 },
+  'Nowoczesny mullet (miękkie fale)': { top: 6, fringe: 7, sides: 1.0, back: 14, napeL: 16, fade: 'low', comb: 'forward', texture: 0.55, clump: 0.65, volume: 0.6, curl: 0.3, frizz: 0.25, shine: 1.3 },
+  'Mulletino (shag mullet)': { top: 7, fringe: 8, sides: 4, back: 13, napeL: 15, fade: 'none', comb: 'messy', texture: 0.8, clump: 0.6, volume: 0.75, curl: 0.25, frizz: 0.35 },
+  'Boy bangs (grzywka lat 60.)': { top: 9, fringe: 9, sides: 6, back: 7, napeL: 5, fade: 'none', comb: 'forward', texture: 0.35, clump: 0.7, volume: 0.6, stiff: 0.35, hold: 0.7 },
+  'Curtains lat 90.': { top: 13, fringe: 13, sides: 9, back: 9, napeL: 6, fade: 'none', comb: 'middle', texture: 0.55, clump: 0.65, volume: 0.65, curl: 0.12, lift: 0.35, stiff: 0.45, shine: 0.7 },
+  'Bro flow (hockey hair)': { top: 11, fringe: 12, sides: 11, back: 14, napeL: 14, fade: 'none', comb: 'back', texture: 0.5, clump: 0.6, volume: 0.6, curl: 0.2, frizz: 0.2, stiff: 0.35, lift: 0.3 },
+  'Klasyczny taper (naturalny kark)': { top: 5, fringe: 5.5, sides: 1.6, back: 1.6, napeL: 0.8, fade: 'taper', comb: 'side', part: 0.5, texture: 0.3, clump: 0.55, volume: 0.45, lift: 0.3 },
+  'Old money (wtórne zaczesanie)': { top: 7, fringe: 8, sides: 2.2, back: 2.2, napeL: 1.2, fade: 'taper', comb: 'side', part: 0.55, texture: 0.25, clump: 0.6, volume: 0.65, curl: 0.1, lift: 0.5, stiff: 0.45, shine: 0.8 },
+  'Curtains ze skin fade (Grealish)': { top: 11, fringe: 12, sides: 0.3, back: 0.4, napeL: 0.2, fade: 'skin', comb: 'middle', texture: 0.4, clump: 0.65, volume: 0.55, lift: 0.3, stiff: 0.4, topLine: 46 },
+  'Grunge / indie (warstwy)': { top: 12, fringe: 13, sides: 12, back: 13, napeL: 11, fade: 'none', comb: 'messy', texture: 0.9, clump: 0.55, volume: 0.6, curl: 0.18, frizz: 0.35, stiff: 0.3, shine: 0.5 },
+  'Soho crop': { top: 4.5, fringe: 4, sides: 1.0, back: 1.0, napeL: 0.5, fade: 'taper', comb: 'forward', texture: 0.6, clump: 0.55, volume: 0.45, lift: 0.25 },
+  'Pompadour teksturowany (fale)': { top: 9, fringe: 10, sides: 1.0, back: 1.2, napeL: 0.5, fade: 'low', comb: 'up', texture: 0.45, clump: 0.65, volume: 0.85, lift: 0.9, stiff: 0.55, curl: 0.18, shine: 0.9 },
+  'Burst fade (crop)': { top: 4, fringe: 4, sides: 2, back: 2.5, napeL: 2, fade: 'burst', fadeMin: 0.05, comb: 'forward', texture: 0.65, clump: 0.6, volume: 0.55, lift: 0.3 },
+  'Burst fade faux hawk': { top: 6, fringe: 6, sides: 0.5, back: 0.8, napeL: 0.6, fade: 'burst', fadeMin: 0.05, hawk: 1.5, comb: 'up', texture: 0.6, clump: 0.7, volume: 0.8, lift: 0.9, stiff: 0.8, curl: 0.4, curlSize: 0.8 },
+  'Drop fade': { top: 5, fringe: 5, sides: 0.8, back: 0.8, napeL: 0.3, fade: 'drop', fadeMin: 0.05, comb: 'forward', texture: 0.55, clump: 0.6, volume: 0.45, lift: 0.25 },
+  'Blurry fade + crop z grzywką': { top: 4.5, fringe: 5.5, sides: 0.6, back: 0.6, napeL: 0.2, fade: 'blurry', fadeMin: 0.08, comb: 'forward', texture: 0.75, clump: 0.6, volume: 0.5, lift: 0.1 },
+  'Rozjaśniony Caesar (platyna)': { top: 2.5, fringe: 2.5, sides: 0.6, back: 0.6, napeL: 0.3, fade: 'mid', comb: 'forward', texture: 0.3, clump: 0.4, volume: 0.25, color: 'Platynowy blond', eu: 0.1, pheo: 0.05 },
+  'Buzz z kolorem (platyna)': { top: 0.45, fringe: 0.45, sides: 0.3, back: 0.3, napeL: 0.3, fade: 'none', comb: 'natural', texture: 0.2, clump: 0.1, volume: 0.1, color: 'Platynowy blond', eu: 0.1, pheo: 0.05 },
+  'Burr cut': { top: 0.6, fringe: 0.6, sides: 0.45, back: 0.45, napeL: 0.3, fade: 'taper', fadeMin: 0.15, comb: 'natural', texture: 0.25, clump: 0.1, volume: 0.1 },
+  'Broccoli (kręcona góra + taper)': { top: 6, fringe: 6, sides: 0.4, back: 0.5, napeL: 0.2, fade: 'mid', fadeMin: 0.05, comb: 'natural', texture: 0.5, clump: 0.8, volume: 0.9, curl: 0.72, curlSize: 0.8, frizz: 0.5, stiff: 0.7, lift: 0.5, topLine: 50 },
+  'Curly fade': { top: 4, fringe: 4, sides: 0.3, back: 0.3, napeL: 0.1, fade: 'high', fadeMin: 0.03, comb: 'natural', texture: 0.4, clump: 0.8, volume: 0.8, curl: 0.82, curlSize: 0.6, frizz: 0.6, stiff: 0.75, topLine: 50 },
+  'High-top fade': { top: 14, fringe: 9, sides: 0.3, back: 0.3, napeL: 0.1, fade: 'high', fadeMin: 0.02, afro: true, flatTop: 5, comb: 'natural', texture: 0.6, clump: 0.55, volume: 1.0, curl: 0.95, curlSize: 0.7, frizz: 1.0, topLine: 48 },
+  'Afro z taperem (ostre krawędzie)': { top: 7, fringe: 7, sides: 1.5, back: 1.8, napeL: 0.5, fade: 'taper', fadeMin: 0.1, afro: true, comb: 'natural', texture: 0.6, clump: 0.55, volume: 1.0, curl: 0.95, curlSize: 0.75, frizz: 1.0 },
+  'Twisty z fadem': { top: 8, fringe: 7, sides: 0.4, back: 0.5, napeL: 0.2, fade: 'mid', fadeMin: 0.05, rope: 'twists', ropeR: 1, comb: 'natural', texture: 0.2, volume: 0.6, stiff: 0.7, hold: 0.85, topLine: 48 },
+  'Disconnected undercut (na bok)': { top: 11, fringe: 12, sides: 0.3, back: 0.3, napeL: 0.3, fade: 'none', undercut: true, comb: 'side', part: 0.6, texture: 0.2, clump: 0.7, volume: 0.55, lift: 0.45, stiff: 0.45, shine: 1.4, topLine: 50 },
+  'Długi shag': { top: 14, fringe: 13, sides: 16, back: 22, napeL: 22, fade: 'none', comb: 'messy', texture: 0.85, clump: 0.6, volume: 0.8, curl: 0.25, frizz: 0.4, stiff: 0.35, hold: 0.4, shine: 0.6 },
   'Krótkie naturalne': { top: 5, fringe: 5, sides: 2.5, back: 2.5, napeL: 1.5, fade: 'none', comb: 'natural', texture: 0.5, clump: 0.55, volume: 0.5, lift: 0.2 },
 };
 
@@ -54,13 +84,21 @@ export class HairSystem {
     model.onUpdate.push(() => { this.mesh.follow(); this.schedule(700); });
   }
   set(p) {
+    if (p.eu != null) p.forced = false;   // ręczny wybór koloru = kolor użytkownika
     Object.assign(this.params, p);
     // sam kolor/połysk: bez przebudowy
     if (Object.keys(p).every(k => ['eu', 'pheo', 'color', 'shine'].includes(k))) { const H = this.params; this.mesh.setColor(H.eu, H.pheo); this.mesh.uniforms.uSpec.value = H.shine; this.updateScalpColor(); return; }
     this.schedule(120);
   }
   updateScalpColor() { const c = this.mesh.uniforms.uColor.value; this.skinU.uHairCol.value.set(c.r, c.g, c.b); }
-  style(name) { this.params = { ...HAIR_DEFAULT, ...HAIR_STYLES[name], style: name, color: this.params.color, eu: this.params.eu, pheo: this.params.pheo, grey: this.params.grey, norwood: this.params.norwood, hairline: this.params.hairline }; this.schedule(10); }
+  style(name) {
+    // preset z własnym kolorem (np. platyna) go narzuca; kolor użytkownika wraca przy następnym presecie bez koloru
+    const S = HAIR_STYLES[name], cur = this.params;
+    if (S.eu == null && !cur.forced) this.userColor = { color: cur.color, eu: cur.eu, pheo: cur.pheo };
+    const col = S.eu != null ? { forced: true } : { ...(this.userColor || { color: cur.color, eu: cur.eu, pheo: cur.pheo }), forced: false };
+    this.params = { ...HAIR_DEFAULT, ...S, style: name, ...col, grey: cur.grey, norwood: cur.norwood, hairline: cur.hairline };
+    this.schedule(10);
+  }
   schedule(ms) { clearTimeout(this._t); this._t = setTimeout(() => this.generate(), ms); }
 
   generate() {

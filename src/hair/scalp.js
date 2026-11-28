@@ -134,6 +134,8 @@ export function zoneLength(p, th, ph, above, H, ref) {
   // waga „góry": wysoko, albo z przodu (grzywka)
   let topW = Math.max(sm(H.topLine - 8, H.topLine + 8, ph), (1 - sm(ref.thT * 1.1, ref.thSb, absTh)) * sm(5, 22, ph));
   if (H.undercut) topW = sm(0.42, 0.58, topW);
+  // faux hawk / mohawk: długa tylko wąska pręga przez środek głowy
+  if (H.hawk > 0) topW *= 1 - sm(H.hawk, H.hawk + 1.4, Math.abs(p[0]));
   // grzywka: blisko przedniej linii
   const fringeW = (1 - sm(0, 3.2, above)) * (1 - sm(ref.thT * 0.9, ref.thT * 1.7, absTh));
   const Ltop = H.top + (H.fringe - H.top) * fringeW;
@@ -141,8 +143,21 @@ export function zoneLength(p, th, ph, above, H, ref) {
   const backW = sm(110, 150, absTh), napeW = backW * (1 - sm(-1, 3, p[1] - ref.nape));
   let Ls = H.sides + (H.back - H.sides) * backW; Ls = Ls + (H.napeL - Ls) * napeW;
   // fade: od minimum przy linii włosów do długości boków
-  const F = { none: null, taper: [0, 1.3], low: [0.3, 3.0], mid: [1.2, 5.0], high: [3.0, 8.0], skin: [1.2, 5.0] }[H.fade];
-  if (F) { const mn = H.fade === 'skin' ? 0.01 : H.fadeMin; const k = sm(F[0] + H.fadeShift, F[1] + H.fadeShift, above); Ls = mn + (Ls - mn) * k; }
+  const F = { none: null, taper: [0, 1.3], low: [0.3, 3.0], mid: [1.2, 5.0], high: [3.0, 8.0], skin: [1.2, 5.0], burst: [0, 1], drop: [1.2, 5.0], blurry: [0.5, 6.5] }[H.fade];
+  if (F) {
+    const mn = H.fade === 'skin' ? 0.01 : H.fadeMin;
+    let k;
+    if (H.fade === 'burst') {
+      // burst: półkole wokół ucha (najkrótsze przy uchu), kark i tył zostają dłuższe
+      const de = Math.hypot(p[0] - Math.sign(p[0]) * ref.ear[0], p[1] - ref.ear[1], p[2] - ref.ear[2]);
+      k = sm(3.2 + H.fadeShift, 6.8 + H.fadeShift, de);
+    } else if (H.fade === 'drop') {
+      // drop: linia przejścia opada za uchem ku karkowi
+      const drop = sm(95, 150, absTh) * 3.2;
+      k = sm(F[0] + H.fadeShift - drop, F[1] + H.fadeShift - drop * 0.6, above);
+    } else k = sm(F[0] + H.fadeShift, F[1] + H.fadeShift, above);
+    Ls = mn + (Ls - mn) * k;
+  }
   let L = Ls + (Ltop - Ls) * topW;
   // przy uszach: obcięcie wokół ucha (dla krótkich boków)
   const de = Math.hypot(p[0] - Math.sign(p[0]) * ref.ear[0], p[1] - ref.ear[1], p[2] - ref.ear[2]);
