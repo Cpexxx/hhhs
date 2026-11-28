@@ -91,7 +91,7 @@ vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav; vScalp = scalp;`);
         vec3 Ld = directLight.direction;
         vec3 nR = normalize(mix(gNs, geometryNormal, 0.2)), nG = normalize(mix(gNs, geometryNormal, 0.6));
         vec3 nl = vec3(dot(nR, Ld), dot(nG, Ld), dot(geometryNormal, Ld));
-        vec3 w = uSSS * vec3(0.42, 0.16, 0.08);
+        vec3 w = uSSS * vec3(0.2, 0.07, 0.03);   // mocniejsze owinięcie dawało czerwony pas na granicy cienia
         vec3 wrapD = clamp((nl + w) / (1.0 + w), 0.0, 1.0);
         float back = pow(clamp(dot(geometryViewDir, -Ld), 0.0, 1.0), 3.0) * gThin * uSSS;
         vec3 trans = back * vec3(1.0, 0.28, 0.12) * 0.9;
