@@ -10,7 +10,7 @@ export const HAIR_DEFAULT = {
   fade: 'mid', fadeMin: 0.15, fadeShift: 0, undercut: false,
   comb: 'forward', part: 0.6, lift: 0.3, volume: 0.5, texture: 0.45, wave: 0, stiff: 0.5, clump: 0.5, thick: 1,
   color: 'Ciemny brąz', eu: 4.6, pheo: 0.3, grey: 0, shine: 1,
-  curl: 0, curlSize: 1, frizz: 0.3, afro: false, hawk: 0, flatTop: 0, rope: '', ropeR: 1, rows: 0, gravity: 1, hold: 0.6,
+  curl: 0, curlSize: 1, frizz: 0.3, afro: false, hawk: 0, flatTop: 0, tips: 0, tipEu: 0.6, rope: '', ropeR: 1, rows: 0, gravity: 1, hold: 0.6,
 };
 
 // presety (tylko różnice względem domyślnych)
@@ -87,7 +87,7 @@ export class HairSystem {
     if (p.eu != null) p.forced = false;   // ręczny wybór koloru = kolor użytkownika
     Object.assign(this.params, p);
     // sam kolor/połysk: bez przebudowy
-    if (Object.keys(p).every(k => ['eu', 'pheo', 'color', 'shine'].includes(k))) { const H = this.params; this.mesh.setColor(H.eu, H.pheo); this.mesh.uniforms.uSpec.value = H.shine; this.updateScalpColor(); return; }
+    if (Object.keys(p).every(k => ['eu', 'pheo', 'color', 'shine'].includes(k))) { const H = this.params; this.mesh.setColor(H.eu, H.pheo, H.tips, H.tipEu); this.mesh.uniforms.uSpec.value = H.shine; this.updateScalpColor(); return; }
     this.schedule(120);
   }
   updateScalpColor() { const c = this.mesh.uniforms.uColor.value; this.skinU.uHairCol.value.set(c.r, c.g, c.b); }
@@ -118,7 +118,7 @@ export class HairSystem {
       depthOf = (s, k) => { const i = di.get(s), h = hs[i][k], q = [s.pts[3 * k], s.pts[3 * k + 1], s.pts[3 * k + 2]]; const m = mx.get(key(q)) || h; return m > 0.15 ? Math.min(1, Math.max(0, 1 - h / m)) : 0.2; };
     }
     this.mesh.build(strands, this.model, { grey: H.grey, thick: H.thick, depthOf });
-    this.mesh.setColor(H.eu, H.pheo);
+    this.mesh.setColor(H.eu, H.pheo, H.tips, H.tipEu);
     this.mesh.uniforms.uSpec.value = H.shine; this.mesh.uniforms.uRough.value = Math.max(0, 0.6 - 0.2 * H.shine);
     this.updateScalp(hf, ref);
     this.lastMs = performance.now() - t0; this.lastCount = strands.length;

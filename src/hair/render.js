@@ -44,7 +44,7 @@ void main() {
 
 const FS = /* glsl */`
 uniform vec3 uColor; uniform vec3 uKeyDir, uKeyCol, uRimDir, uRimCol, uFillDir, uFillCol, uAmbTop, uAmbBot;
-uniform float uSpec, uShift, uRough, uSeed;
+uniform float uSpec, uShift, uRough, uSeed, uTipAmt; uniform vec3 uTipCol;
 varying vec3 vT; varying vec3 vW; varying float vV; varying float vRnd; varying float vCov; varying float vDepth; varying float vGrey;
 #include <common>
 #include <logdepthbuf_pars_fragment>
@@ -69,6 +69,7 @@ void main() {
   vec3 base = uColor * (0.82 + 0.36 * vRnd);
   base = mix(base, vec3(0.62, 0.6, 0.57) * (0.85 + 0.3 * vRnd), vGrey);
   base *= mix(0.78, 1.08, vV);                       // korzeń ciemniej, końce jaśniej
+  base = mix(base, uTipCol * (0.85 + 0.3 * vRnd), smoothstep(0.15, 0.95, vV) * uTipAmt);   // rozjaśnione końce (słońce, balayage)
   float occ = mix(1.0, 0.28, vDepth);                // samocieniowanie warstw (wnętrze ciemniejsze)
   occ *= mix(0.55, 1.0, smoothstep(0.0, 0.25, vV));  // przy skórze ciemniej
   vec3 c = shade(uKeyDir, uKeyCol, T, V, base) * occ;
@@ -91,7 +92,7 @@ export class HairMesh {
       uKeyDir: { value: new THREE.Vector3() }, uKeyCol: { value: new THREE.Color() }, uRimDir: { value: new THREE.Vector3() }, uRimCol: { value: new THREE.Color() },
       uFillDir: { value: new THREE.Vector3() }, uFillCol: { value: new THREE.Color() },
       uAmbTop: { value: new THREE.Color(0.18, 0.18, 0.2) }, uAmbBot: { value: new THREE.Color(0.06, 0.05, 0.05) },
-      uSpec: { value: 1 }, uShift: { value: 0.12 }, uRough: { value: 0.45 }, uSeed: { value: 0 },
+      uSpec: { value: 1 }, uShift: { value: 0.12 }, uRough: { value: 0.45 }, uSeed: { value: 0 }, uTipAmt: { value: 0 }, uTipCol: { value: new THREE.Color(0.5, 0.4, 0.25) },
     };
     this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: this.uniforms, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
@@ -114,7 +115,7 @@ export class HairMesh {
     const e = v.scene.environmentIntensity || 0.8; U.uAmbTop.value.setRGB(0.22 * e, 0.22 * e, 0.24 * e); U.uAmbBot.value.setRGB(0.07 * e, 0.06 * e, 0.06 * e);
   }
 
-  setColor(eu, pheo) { const c = hairColor(eu, pheo); this.uniforms.uColor.value.setRGB(c[0], c[1], c[2]); }
+  setColor(eu, pheo, tipAmt = 0, tipEu = eu * 0.35) { const c = hairColor(eu, pheo); this.uniforms.uColor.value.setRGB(c[0], c[1], c[2]); const t = hairColor(tipEu, pheo * 0.9); this.uniforms.uTipCol.value.setRGB(t[0], t[1], t[2]); this.uniforms.uTipAmt.value = tipAmt; }
 
   // strands: [{pts, root:{tri,bw,p}, rnd, L}]; depthOf(pts,k) -> 0..1
   build(strands, model, { grey = 0, thick = 1, depthOf } = {}) {

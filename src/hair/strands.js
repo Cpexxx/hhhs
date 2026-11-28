@@ -196,7 +196,7 @@ function generateLong({ mode, model, H, hf, ref, roots, march, R }) {
     }
     if (mode === 'bun') return bunPath2(g.p, hf, bun, H.top, rr, col);
     const rest = march(g, rr, true).pts;
-    return simulate(rest, col, { seg: 0.7, grav: H.gravity, hold: H.hold, minH: 0.1 + H.volume * 0.25, pinLen: 0.8 + H.lift * 2 });
+    return simulate(rest, col, { seg: 0.7, grav: H.gravity, hold: H.hold, minH: 0.1 + H.volume * 0.45, pinLen: 0.8 + H.lift * 2.5 });
   });
   // siatka prowadnic
   const cell = ropeCount ? 2.0 : 1.2, grid = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
@@ -214,7 +214,7 @@ function generateLong({ mode, model, H, hf, ref, roots, march, R }) {
   roots.forEach((r, i) => {
     const rr = rng(77777 + i * 11), gi = nearest(r.p), g = guides[gi];
     const off = [r.p[0] - g.p[0], r.p[1] - g.p[1], r.p[2] - g.p[2]];
-    let pts = childFrom(gp[gi], off, H, rr, rope);
+    let pts = childFrom(gp[gi], off, H, rr, rope, hf.c, Math.pow(rng(31337 + gi * 17)(), 0.8));
     if (H.curl > 0.02 && !rope) pts = applyCurl(pts, H, rr, hf.c, rng(424242 + gi * 31));
     // nie pod skórą i nie w uszach/szyi
     const n = pts.length / 3;

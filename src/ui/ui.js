@@ -267,7 +267,7 @@ export class UI {
     this.hairSlider(p, 'Faux hawk (szerokość pręgi)', 'hawk', 0, 4, v => v < 0.05 ? 'wył.' : v.toFixed(1) + ' cm');
     this.hairSlider(p, 'Linia góra/boki', 'topLine', 36, 60, v => v.toFixed(0) + '°', 'Gdzie zaczyna się długa góra');
     p.appendChild(el('h3', null, 'Układanie'));
-    this.chips(p, [['forward', 'Do przodu'], ['back', 'Do tyłu'], ['side', 'Na bok'], ['middle', 'Środkowy przedziałek'], ['up', 'Do góry (quiff)'], ['natural', 'Naturalnie'], ['messy', 'Roztrzepane'], ['bun', 'Kok']], () => H.comb, v => this.hair.set({ comb: v }));
+    this.chips(p, [['forward', 'Do przodu'], ['back', 'Do tyłu'], ['side', 'Na bok'], ['middle', 'Środkowy przedziałek'], ['up', 'Do góry (quiff)'], ['natural', 'Naturalnie'], ['messy', 'Roztrzepane'], ['flow', 'Grzywka + boki do tyłu'], ['bun', 'Kok']], () => H.comb, v => this.hair.set({ comb: v }));
     this.hairSlider(p, 'Przedziałek (prawy ↔ lewy)', 'part', -1, 1, v => v > 0.05 ? 'lewy' : v < -0.05 ? 'prawy' : 'środek');
     this.hairSlider(p, 'Uniesienie', 'lift', 0, 1.2); this.hairSlider(p, 'Objętość', 'volume', 0, 1.2); this.hairSlider(p, 'Tekstura (nieład)', 'texture', 0, 1.2);
     this.hairSlider(p, 'Fala (krótkie)', 'wave', 0, 1.2, null, 'Delikatna fala dla krótkich fryzur; skręt dłuższych – niżej'); this.hairSlider(p, 'Sztywność', 'stiff', 0, 1); this.hairSlider(p, 'Zlepianie w kosmyki', 'clump', 0, 1);
@@ -301,6 +301,9 @@ export class UI {
       ([e, ph]) => `rgb(${hairColor(e, ph).map(v => Math.round(Math.pow(Math.min(1, v * 1.6), 1 / 2.2) * 255)).join(',')})`);
     this.hairSlider(p, 'Eumelanina (ciemność)', 'eu', 0, 9, v => v.toFixed(1)); this.hairSlider(p, 'Feomelanina (rudość)', 'pheo', 0, 3, v => v.toFixed(2));
     this.hairSlider(p, 'Siwizna', 'grey', 0, 1, v => Math.round(v * 100) + '%');
+    p.appendChild(el('h3', null, 'Dwa odcienie'));
+    this.hairSlider(p, 'Rozjaśnione końce', 'tips', 0, 1, v => Math.round(v * 100) + '%', 'Jaśniejsze końcówki (słońce, balayage)');
+    this.hairSlider(p, 'Kolor końców (ciemność)', 'tipEu', 0, 6, v => v.toFixed(1));
     const b = el('button', 'big', 'Brwi w kolorze włosów'); b.onclick = () => { const c = hairColor(H.eu, H.pheo); this.brows.mat.color.setRGB(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); }; p.appendChild(b);
   }
 

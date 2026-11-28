@@ -131,12 +131,12 @@ export function applyCurl(pts, H, rnd, center, grnd = rnd) {
 }
 
 // --- dziecko z prowadnicy: przesunięcie korzenia, zlepianie, liny (skręcone) ---
-export function childFrom(gp, rootOff, H, rnd, rope) {
+export function childFrom(gp, rootOff, H, rnd, rope, center = null, glayer = null) {
   const n = gp.length / 3, out = new Float32Array(gp.length);
   const ol = len(rootOff);
   let s = 0;
   // lina: stały mały promień, obrót wokół osi wzdłuż długości
-  const rr = rope ? rope.r * Math.sqrt(rnd()) : 0, a0 = rnd() * 6.283, ph = [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3];
+  const rr = rope ? rope.r * Math.sqrt(rnd()) : 0, a0 = rnd() * 6.283, ph = [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3], layer = glayer != null ? Math.min(1, Math.max(0, glayer + (rnd() - 0.5) * 0.25)) : Math.pow(rnd(), 0.8);   // warstwa wspólna dla kosmyka (całe kosmyki unoszą się razem, bez mgiełki)
   for (let k = 0; k < n; k++) {
     if (k) s += Math.hypot(gp[3 * k] - gp[3 * k - 3], gp[3 * k + 1] - gp[3 * k - 2], gp[3 * k + 2] - gp[3 * k - 1]);
     const t = k / (n - 1);
@@ -151,7 +151,13 @@ export function childFrom(gp, rootOff, H, rnd, rope) {
       const c = H.clump * sm(0.05, 1, t) * 0.9;
       const keep = 1 - c;
       const nz = 0.05 * H.texture * t * (1 + ol);
-      for (let j = 0; j < 3; j++) out[3 * k + j] = gp[3 * k + j] + rootOff[j] * keep + Math.sin(s * (1.3 + j * 0.4) + ph[j]) * nz;
+      // objętość: warstwy – każdy włos odsunięty od głowy o własną wysokość (rośnie od nasady), włosy nie leżą w jednej skorupie
+      let rx = 0, ry = 0, rz = 0;
+      if (center && H.volume > 0) { const dx = gp[3 * k] - center[0], dy = gp[3 * k + 1] - center[1], dz = gp[3 * k + 2] - center[2], dl = Math.hypot(dx, dy, dz) || 1;
+        const lift = layer * H.volume * 0.9 * sm(0.2, 3.5, s) * (1 - 0.5 * sm(8, 20, s)); rx = dx / dl * lift; ry = dy / dl * lift; rz = dz / dl * lift; }
+      out[3 * k] = gp[3 * k] + rootOff[0] * keep + Math.sin(s * 1.3 + ph[0]) * nz + rx;
+      out[3 * k + 1] = gp[3 * k + 1] + rootOff[1] * keep + Math.sin(s * 1.7 + ph[1]) * nz + ry;
+      out[3 * k + 2] = gp[3 * k + 2] + rootOff[2] * keep + Math.sin(s * 2.1 + ph[2]) * nz + rz;
     }
   }
   return out;

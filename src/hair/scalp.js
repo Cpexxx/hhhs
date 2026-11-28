@@ -182,6 +182,9 @@ export function combDir(p, th, ph, n, topW, H, ref, rnd) {
       top = major ? add(proj([-s, 0, 0]), back, 0.55) : add(proj([s, -0.3, 0]), back, 0.2);
       break;
     }
+    case 'flow': { // grzywka opada do przodu, boki i czubek zaczesane do tyłu (fale, „flow”)
+      const fr = (1 - sm(ref.thT * 0.9, ref.thT * 1.8, Math.abs(th))) * (1 - sm(40, 62, ph));
+      top = add(add(back, down, 0.1), add(fwd, down, 0.9), fr * 4); break; }
     case 'middle': { const sx = p[0] >= 0 ? 1 : -1; top = add(add(proj([sx, -0.4, 0]), back, 0.25), down, 0.35); break; }
     case 'bun': { const b = ref.bun; top = proj([b[0] - p[0], b[1] - p[1], b[2] - p[2]]); break; }
     case 'natural': { const c = ref.crown; top = add(proj([p[0] - c[0], p[1] - c[1], p[2] - c[2]]), down, 0.3); break; }
