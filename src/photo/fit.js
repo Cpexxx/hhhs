@@ -235,11 +235,11 @@ export function profileMatch(model, rig, profile) {
   if (prnP < 0 || pgP < 0) return null;
   const sim = (A, B) => { const n = A.length, ma = [0, 0], mb = [0, 0]; A.forEach((p, i) => { ma[0] += p[0]; ma[1] += p[1]; mb[0] += B[i][0]; mb[1] += B[i][1]; }); ma[0] /= n; ma[1] /= n; mb[0] /= n; mb[1] /= n;
     let ar = 0, ai = 0, nn = 0; A.forEach((p, i) => { const px = p[0] - ma[0], py = p[1] - ma[1], qx = B[i][0] - mb[0], qy = B[i][1] - mb[1]; ar += qx * px + qy * py; ai += qy * px - qx * py; nn += px * px + py * py; });
-    ar /= nn; ai /= nn; return p => { const px = p[0] - ma[0], py = p[1] - ma[1]; return [mb[0] + ar * px - ai * py, mb[1] + ai * px + ar * py]; }; };
+    ar /= nn; ai /= nn; const fn = p => { const px = p[0] - ma[0], py = p[1] - ma[1]; return [mb[0] + ar * px - ai * py, mb[1] + ai * px + ar * py]; }; fn.p = { ma, mb, ar, ai }; return fn; };
   let map = sim([C[prnP], C[pgP]], [[prnM[2], prnM[1]], [pgM[2], pgM[1]]]);
   const span = pgP - prnP, seg = C.slice(Math.max(0, Math.round(prnP - span * 1.6)), Math.min(C.length, Math.round(pgP + span * 0.25))).filter(p => isFinite(p[0]));
   const closest = q => { let best = null, bd = 1e9; for (let i = 1; i < M.length; i++) { const a = M[i - 1], b = M[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1; let t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2; t = Math.max(0, Math.min(1, t)); const c = [a[0] + dx * t, a[1] + dy * t], d = (c[0] - q[0]) ** 2 + (c[1] - q[1]) ** 2; if (d < bd) { bd = d; best = [c, d]; } } return best; };
   for (let k = 0; k < 15; k++) { const A = seg.map(map); map = sim(seg, A.map(q => closest(q)[0])); }
   const A = seg.map(map); let e = 0; const res = A.map(q => { const [c] = closest(q); const d = q[0] - c[0]; e += Math.abs(d); return [q[1], d]; });
-  return { err: e / A.length, res, photo: A, model: M };
+  return { err: e / A.length, res, photo: A, model: M, map: map.p };
 }

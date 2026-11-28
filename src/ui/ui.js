@@ -69,7 +69,7 @@ export class UI {
   }
   applyBrows() { this.brows.generate(this.state.brow); this.skin.setBrowRoots(this.brows.rootsN); this.skin.apply(this.state.skin); }
   applySkin() {
-    const K = this.state.skin, U = this.skinU; this.skin.apply(K);
+    const K = this.state.skin, U = this.skinU; this.skin.apply(K); U.uSkinBase && U.uSkinBase.value.copy(this.mats.skin.color);
     U.uPore.value = K.pores; U.uMicro.value = K.pores; U.uWrinkle.value = K.wrinkles; U.uSSS.value = K.sss;
     U.uFreckle.value = K.freckles; U.uCapil.value = K.capil; U.uEven.value = K.mottle;
     this.skin.moles(Math.round(K.moles), K.moleSeed);
@@ -304,6 +304,34 @@ export class UI {
     const b = el('button', 'big', 'Brwi w kolorze włosów'); b.onclick = () => { const c = hairColor(H.eu, H.pheo); this.brows.mat.color.setRGB(c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); }; p.appendChild(b);
   }
 
+  // tekstura: dane RGBA bez premnożenia (wiersz 0 = dół), fill = średni kolor (liniowy)
+  setPhotoTexture(data, W, H, fill) {
+    const T = window.app.THREE, U = this.skinU;
+    const tex = new T.DataTexture(data, W, H, T.RGBAFormat); tex.colorSpace = T.SRGBColorSpace; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8; tex.needsUpdate = true;
+    if (U.uPhotoTex.value && U.uPhotoTex.value.dispose) U.uPhotoTex.value.dispose();
+    U.uPhotoTex.value = tex; U.uPhotoMix.value = 1; U.uPhotoFill.value.setRGB(fill[0], fill[1], fill[2]); U.uSkinBase.value.copy(this.mats.skin.color);
+    this.photoTex = { data, W, H, fill };
+    // PNG do zapisu: alfa w kanale A (bez premnożenia nie da się przez canvas – kodujemy kolor z alfą 255 i alfę osobno w dolnej połowie)
+    const c = document.createElement('canvas'); c.width = W; c.height = H * 2; const g = c.getContext('2d'), img = g.createImageData(W, H * 2);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = ((H - 1 - y) * W + x) * 4, o = (y * W + x) * 4, o2 = ((y + H) * W + x) * 4;
+      img.data[o] = data[s]; img.data[o + 1] = data[s + 1]; img.data[o + 2] = data[s + 2]; img.data[o + 3] = 255;
+      img.data[o2] = img.data[o2 + 1] = img.data[o2 + 2] = data[s + 3]; img.data[o2 + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    // średni kolor zapisany w pierwszym pikselu ostatniego wiersza (sRGB 8 bit wystarcza)
+    this.photoTexPng = c.toDataURL('image/png'); this.photoTexFill = fill;
+    try { localStorage.setItem('hhhs.photoTex', JSON.stringify({ png: this.photoTexPng, fill })); } catch {}
+    this.viewer.invalidate();
+  }
+  async loadPhotoTexturePng(url, fill) {
+    const img = new Image(); img.src = url; await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight / 2, c = document.createElement('canvas'); c.width = W; c.height = H * 2; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, W, H * 2).data, data = new Uint8Array(W * H * 4); let fr = 0, fg = 0, fb = 0, n = 0;
+    const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4, a = d[((y + H) * W + x) * 4], t = ((H - 1 - y) * W + x) * 4;
+      data[t] = d[o]; data[t + 1] = d[o + 1]; data[t + 2] = d[o + 2]; data[t + 3] = a; if (a > 150) { fr += lin(d[o]); fg += lin(d[o + 1]); fb += lin(d[o + 2]); n++; } }
+    this.setPhotoTexture(data, W, H, fill || [fr / Math.max(1, n), fg / Math.max(1, n), fb / Math.max(1, n)]);
+  }
+
   buildPhoto(p) {
     const F = window.app.photo, st = this.photoState || (this.photoState = { gain: 1, reg: 1, skin: true });
     p.appendChild(el('p', 'note', 'Wczytaj zdjęcie na wprost (równe światło, neutralna mina, bez okularów) i najlepiej drugie dokładnie z boku. Z przodu: 478 punktów MediaPipe, z boku: linia profilu (czoło, nos, usta, broda). Wynik to przybliżenie – dopracuj suwakami.'));
@@ -311,8 +339,13 @@ export class UI {
     const pick = el('button', 'big', '1. Zdjęcie z przodu'); pick.onclick = () => inp.click();
     const inp2 = el('input'); inp2.type = 'file'; inp2.accept = 'image/*'; inp2.style.display = 'none';
     const pick2 = el('button', 'big', '2. Zdjęcie z profilu (opcjonalnie)'); pick2.onclick = () => inp2.click();
+    const inp3 = el('input'); inp3.type = 'file'; inp3.accept = 'image/*'; inp3.style.display = 'none';
+    const pick3 = el('button', 'big', '3. Drugi profil (opcjonalnie, do tekstury)'); pick3.onclick = () => inp3.click();
     const cv = el('canvas', 'photo-prev'), cv2 = el('canvas', 'photo-prev'); const info = el('p', 'note', st.msg || '');
-    p.append(pick, inp, cv, pick2, inp2, cv2, info);
+    p.append(pick, inp, cv, pick2, inp2, cv2, pick3, inp3, info);
+    inp3.onchange = async () => { const f = inp3.files[0]; if (!f) return; const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); st.img3 = img;
+      info.textContent = 'Szukam linii drugiego profilu…'; try { st.prof3 = await F.detectProfile(img); } catch (e) { st.prof3 = null; }
+      info.textContent = st.prof3 ? (st.prof3.dir === (st.prof && st.prof.dir) ? 'Uwaga: oba profile są z tej samej strony.' : 'Drugi profil gotowy (używany przy teksturze).') : 'Nie znaleziono twarzy z profilu.'; };
     const draw = () => {
       if (!st.img) { cv.style.display = 'none'; return; }
       const W = 300, H = Math.round(W * st.img.naturalHeight / st.img.naturalWidth); cv.width = W; cv.height = H; cv.style.display = 'block';
@@ -361,6 +394,32 @@ export class UI {
     this.addSlider(p, { label: 'Naturalność (regularyzacja)', min: 0.2, max: 5, hint: 'Większa = bliżej typowej twarzy, mniejsza = wierniej punktom (i ich błędom).' },
       { get: () => st.reg, set: v => { st.reg = v; clearTimeout(this._ft); this._ft = setTimeout(fit, 150); }, step: 0.05, fmt: v => v.toFixed(2), zero: 1, noHL: true });
     this.chips(p, [[true, 'Kolor skóry ze zdjęcia'], [false, 'Zostaw kolor skóry']], () => st.skin, v => { st.skin = v; });
+    // --- tekstura skóry ze zdjęć ---
+    p.appendChild(el('h3', null, 'Tekstura skóry ze zdjęć'));
+    p.appendChild(el('p', 'note', 'Nakłada prawdziwą skórę ze zdjęć (koloryt, przebarwienia, zaczerwienienia) na model. Najpierw dopasuj kształt – tekstura liczy się dla bieżącej twarzy. Oświetlenie ze zdjęcia jest usuwane, średni kolor bierze się z odcienia w zakładce Skóra.'));
+    const tb = el('button', 'big', 'Nałóż teksturę ze zdjęć'); p.appendChild(tb);
+    const tinfo = el('p', 'note', this.photoTex ? 'Tekstura nałożona.' : ''); p.appendChild(tinfo);
+    tb.onclick = async () => {
+      if (!st.det) { tinfo.textContent = 'Najpierw wczytaj zdjęcie z przodu.'; return; }
+      tinfo.textContent = 'Wypalanie tekstury… (kilka sekund)'; await new Promise(r => setTimeout(r, 30));
+      try {
+        const views = [{ img: st.img, cam: F.frontCamera(this.model, st.det), weight: 1 }];
+        if (st.prof && st.img2) { const mt = F.profileMatch(this.model, this.rig, st.prof); if (mt) views.push({ img: st.img2, cam: F.profileCamera(st.prof, mt), weight: 0.8 }); }
+        if (st.prof3 && st.img3) { const mt = F.profileMatch(this.model, this.rig, st.prof3); if (mt) views.push({ img: st.img3, cam: F.profileCamera(st.prof3, mt), weight: 0.8 }); }
+        const tc = toneColor(this.state.skin.melanin, this.state.skin.undertone);
+        const r = await F.bakeTexture(this.model, views, { size: 1024, target: [tc.r, tc.g, tc.b], keepHue: 0.35 });
+        this.setPhotoTexture(r.data, r.W, r.H, r.fill);
+        tinfo.textContent = `Gotowe (${views.length} ${views.length === 1 ? 'zdjęcie' : 'zdjęcia'}).`;
+      } catch (e) { tinfo.textContent = 'Błąd: ' + e.message; }
+    };
+    this.addSlider(p, { label: 'Siła tekstury', min: 0, max: 1 }, { get: () => this.skinU.uPhotoMix.value, set: v => { this.skinU.uPhotoMix.value = v; this.viewer.invalidate(); }, step: 0.05, fmt: v => Math.round(v * 100) + '%', zero: this.photoTex ? 1 : 0, noHL: true });
+    const ex = el('button', 'tbtn sm', 'Zapisz teksturę do pliku'), im = el('button', 'tbtn sm', 'Wczytaj teksturę z pliku'), clr = el('button', 'tbtn sm', 'Usuń teksturę');
+    const row = el('div', 'chips'); row.append(ex, im, clr); p.appendChild(row);
+    const fin = el('input'); fin.type = 'file'; fin.accept = 'image/png'; fin.style.display = 'none'; p.appendChild(fin);
+    ex.onclick = () => { if (!this.photoTexPng) return; const a = document.createElement('a'); a.href = this.photoTexPng; a.download = 'tekstura-twarzy.png'; a.click(); };
+    im.onclick = () => fin.click();
+    fin.onchange = async () => { const f = fin.files[0]; if (!f) return; const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); }); await this.loadPhotoTexturePng(url); tinfo.textContent = 'Tekstura wczytana.'; };
+    clr.onclick = () => { this.skinU.uPhotoMix.value = 0; this.photoTex = null; this.photoTexPng = null; try { localStorage.removeItem('hhhs.photoTex'); } catch {} this.viewer.invalidate(); tinfo.textContent = 'Usunięto.'; };
   }
 
   buildAge(p) {

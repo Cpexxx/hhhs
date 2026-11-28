@@ -31,10 +31,14 @@ export function profileFeatures(f) {
 }
 
 // obraz profilu -> { curve: [[x_px(do przodu), y_px(w górę)], ...] od góry twarzy w dół, feats: indeksy, mask }
+// segmentacja: klasy 0 tło, 1 włosy, 2 skóra ciała, 3 skóra twarzy, 4 ubranie, 5 inne
+export async function segment(src) {
+  const s = await getSegmenter(); const r = s.segment(src);
+  const m = r.categoryMask, out = { W: m.width, H: m.height, cat: Uint8Array.from(m.getAsUint8Array()) }; r.close?.(); return out;
+}
+
 export async function detectProfile(src) {
-  const s = await getSegmenter();
-  const r = s.segment(src);
-  const m = r.categoryMask, W = m.width, H = m.height, cat = Uint8Array.from(m.getAsUint8Array());
+  const { W, H, cat } = await segment(src); const r = {};
   const iw = src.naturalWidth || src.width, ih = src.naturalHeight || src.height, sx = iw / W, sy = ih / H;
   // kierunek twarzy: od środka włosów do środka skóry twarzy
   let hx = 0, hn = 0, fx = 0, fn = 0, top = H, bot = -1;

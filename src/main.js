@@ -14,7 +14,8 @@ import { Cavity } from './render/cavity.js';
 import { EYE_U } from './render/eyes.js';
 import * as photo0 from './photo/fit.js';
 import { detectProfile } from './photo/profile.js';
-const photo = { ...photo0, detectProfile };
+import * as ptex from './photo/texture.js';
+const photo = { ...photo0, detectProfile, ...ptex };
 import { HairSystem } from './hair/hair.js';
 
 const viewer = new Viewer(document.getElementById('view'));
@@ -92,6 +93,7 @@ const skinU = {
   uEyeC: { value: new THREE.Vector3(Math.abs(E[0]) * 10, E[1] * 10, E[2] * 10) },
   uMoles: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uHairCol: { value: new THREE.Vector3(0.05, 0.03, 0.02) },
+  uPhotoTex: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uPhotoMix: { value: 0 }, uPhotoFill: { value: new THREE.Color(1, 1, 1) }, uSkinBase: { value: new THREE.Color(1, 1, 1) },
 };
 patchSkin(mats.skin, skinU);
 // pieprzyki: losowe miejsca na twarzy/szyi (neutralne, mm)
@@ -111,4 +113,6 @@ cavity.extra = skin.fields.nostril; cavity.update();
 const ui = new UI({ root: document.getElementById('ui'), model, rig, viewer, mats, measures, highlight, brows, skin, modeNames, skinU, hair });
 document.getElementById('loading').remove();
 window.app = { THREE, viewer, model, ict, mats, mesh, rig, ui, measures, brows, skin, modeNames, skinU, hair, photo };
+// tekstura skóry zapisana w poprzedniej sesji
+try { const t = JSON.parse(localStorage.getItem('hhhs.photoTex') || 'null'); if (t && t.png) await ui.loadPhotoTexturePng(t.png, t.fill); } catch (e) { console.warn('tekstura', e); }
 window.__ready = true;

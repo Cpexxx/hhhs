@@ -82,9 +82,9 @@ export function patchSkin(mat, uniforms) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 pos0; attribute vec4 sk; attribute vec4 wr; attribute vec4 wr2; attribute float cav; attribute vec2 scalp;
-varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO; varying vec2 vScalp;`)
+varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO; varying vec2 vScalp; varying vec2 vUv0;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav; vScalp = scalp;`);
+vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav; vScalp = scalp; vUv0 = uv;`);
     const lp = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
       `{ // SSS: czerwony kanał z gładką normalną i mocniej owinięty, niebieski z pełnym detalem
@@ -100,7 +100,7 @@ vP0 = pos0 * 10.0; vSk = sk; vWr = wr; vWr2 = wr2; vAO = cav; vScalp = scalp;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vP0; varying vec4 vSk; varying vec4 vWr; varying vec4 vWr2; varying float vAO; varying vec2 vScalp;
-uniform vec3 uHairCol;
+uniform vec3 uHairCol; uniform sampler2D uPhotoTex; uniform float uPhotoMix; uniform vec3 uPhotoFill, uSkinBase; varying vec2 vUv0;
 uniform float uAge, uPore, uWrinkle, uSSS, uFreckle, uAgeSpots, uMicro, uCapil, uEven;
 uniform vec3 uExL, uEyeC; uniform vec4 uMoles[8];
 vec3 gNs; float gThin; float gCav; float gPore;
@@ -167,6 +167,11 @@ float skinHeight(vec3 p, float fw) {
     normal = normalize(abs(det) * normal - grad);
   }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+  // tekstura ze zdjęć (atlas: twarz u 0..1, tył głowy u 1..2) – zastępuje kolor bazowy i regionalny tam, gdzie są dane
+  if (uPhotoMix > 0.0) { vec4 pt = texture2D(uPhotoTex, vec2(vUv0.x * 0.5, vUv0.y));
+    // poza danymi ze zdjęć: średni kolor tekstury z zachowaniem regionalnych odcieni (usta, rumień, cienie)
+    vec3 fillC = uPhotoFill * diffuseColor.rgb / max(uSkinBase, vec3(1e-3));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(fillC, pt.rgb, pt.a), uPhotoMix); }
   {
     vec3 p = vP0; float fw = length(fwidth(p));
     // nierówny koloryt: plamy melaniny w kilku skalach
